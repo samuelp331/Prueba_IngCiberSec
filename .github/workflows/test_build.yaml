@@ -91,14 +91,14 @@ jobs:
             -w /src \
             "$SEMGREP_IMAGE" \
             semgrep scan \
-              --config security/semgrep/fleetsec.yml \
+              --config security/semgrep/fleetsec.yaml \
               --no-rewrite-rule-ids \
               --disable-nosem \
               --strict \
               --metrics=off \
               --json \
               --output reports/semgrep.json \
-              config incidentes
+              config fleetsec
 
       - name: Aplicar gate SAST
         run: python security/gate.py sast reports/semgrep.json
