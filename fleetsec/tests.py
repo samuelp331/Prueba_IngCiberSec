@@ -43,7 +43,7 @@ class FleetSecTests(TestCase):
         )
 
     def test_visitante_debe_iniciar_sesion(self):
-        url = reverse("admin:incidentes_incidente_changelist")
+        url = reverse("admin:fleetsec_incidente_changelist")
         response = self.client.get(url)
 
         self.assertEqual(response.status_code, 302)
@@ -53,7 +53,7 @@ class FleetSecTests(TestCase):
         self.client.force_login(self.lector)
 
         response = self.client.get(
-            reverse("admin:incidentes_incidente_changelist")
+            reverse("admin:fleetsec_incidente_changelist")
         )
 
         self.assertEqual(response.status_code, 200)
@@ -63,7 +63,7 @@ class FleetSecTests(TestCase):
         self.client.force_login(self.lector)
 
         response = self.client.post(
-            reverse("admin:incidentes_incidente_add"),
+            reverse("admin:fleetsec_incidente_add"),
             {"titulo": "Intento no autorizado"},
         )
 
@@ -75,7 +75,7 @@ class FleetSecTests(TestCase):
 
         response = self.client.post(
             reverse(
-                "admin:incidentes_incidente_change",
+                "admin:fleetsec_incidente_change",
                 args=[self.incidente.pk],
             ),
             {"titulo": "Cambio no autorizado"},
@@ -90,7 +90,7 @@ class FleetSecTests(TestCase):
         self.client.force_login(self.analista)
 
         response = self.client.post(
-            reverse("admin:incidentes_accionincidente_add"),
+            reverse("admin:fleetsec_accionincidente_add"),
             {
                 "incidente": self.incidente.pk,
                 "tipo": AccionIncidente.Tipo.INVESTIGACION,
@@ -113,7 +113,7 @@ class FleetSecTests(TestCase):
         self.client.force_login(self.lector)
 
         response = self.client.post(
-            reverse("admin:incidentes_accionincidente_add"),
+            reverse("admin:fleetsec_accionincidente_add"),
             {
                 "incidente": self.incidente.pk,
                 "tipo": AccionIncidente.Tipo.NOTA,
@@ -130,7 +130,7 @@ class FleetSecTests(TestCase):
         for operacion in ("change", "delete"):
             with self.subTest(operacion=operacion):
                 url = reverse(
-                    f"admin:incidentes_accionincidente_{operacion}",
+                    f"admin:fleetsec_accionincidente_{operacion}",
                     args=[self.accion.pk],
                 )
                 response = self.client.post(
@@ -159,7 +159,7 @@ class FleetSecTests(TestCase):
         client.force_login(self.analista)
 
         response = client.post(
-            reverse("admin:incidentes_accionincidente_add"),
+            reverse("admin:fleetsec_accionincidente_add"),
             {
                 "incidente": self.incidente.pk,
                 "tipo": AccionIncidente.Tipo.NOTA,
