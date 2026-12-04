@@ -38,13 +38,14 @@ jobs:
       - name: Preparar directorios e inventarios
         run: |
           mkdir -p reports
-          mkdir -p .security-scan/runtime .security-scan/dev
+          # Trivy omite directorios raiz llamados dev, proc y sys.
+          mkdir -p .security-scan/runtime .security-scan/development
 
           cp requirements.txt \
             .security-scan/runtime/requirements.txt
 
           cp requirements-dev.txt \
-            .security-scan/dev/requirements.txt
+            .security-scan/development/requirements.txt
 
           echo '[]' > reports/empty-ignore-placeholder.json
 

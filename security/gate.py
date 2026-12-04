@@ -145,7 +145,9 @@ def locked_packages(path):
     packages = set()
 
     for line in path.read_text(encoding="utf-8").splitlines():
-        match = re.match(r"^([A-Za-z0-9_.-]+)==([^\s;\\]+)", line)
+        match = re.match(
+            r"^([A-Za-z0-9_.-]+)(?:\[[^\]]+\])?==([^\s;\\]+)", line
+        )
         if match:
             packages.add(
                 (canonicalize_name(match.group(1)), match.group(2))
@@ -170,7 +172,7 @@ def sca_gate(report_path):
             "direct": runtime_direct,
             "expected": locked_packages(ROOT / "requirements.txt"),
         },
-        "dev/requirements.txt": {
+        "development/requirements.txt": {
             "direct": dev_direct,
             "expected": locked_packages(ROOT / "requirements-dev.txt"),
         },
