@@ -73,4 +73,55 @@ jobs:
           python manage.py check --deploy --fail-level WARNING \
             --settings=config.settings_production
 
-      
+      - name: Probar reglas Semgrep propias
+        run: |
+          docker run --rm \
+            --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp \
+            -v "$PWD:/src" \
+            -w /src \
+            "$SEMGREP_IMAGE" \
+            semgrep --test security/semgrep \
+              --metrics=off
+
+      - name: Ejecutar SAST
+        run: |
+          docker run --rm \
+            --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp \
+            -v "$PWD:/src" \
+            -w /src \
+            "$SEMGREP_IMAGE" \
+            semgrep scan \
+              --config security/semgrep/fleetsec.yml \
+              --no-rewrite-rule-ids \
+              --disable-nosem \
+              --strict \
+              --metrics=off \
+              --json \
+              --output reports/semgrep.json \
+              config incidentes
+
+      - name: Aplicar gate SAST
+        run: python security/gate.py sast reports/semgrep.json
+
+      - name: Ejecutar Trivy filesystem
+        run: |
+          docker run --rm \
+            --user "$(id -u):$(id -g)" \
+            -e TRIVY_CACHE_DIR=/tmp/trivy-cache \
+            -v "$PWD:/src" \
+            -w /src \
+            "$TRIVY_IMAGE" \
+            fs \
+              --scanners vuln \
+              --list-all-pkgs \
+              --ignorefile /dev/null \
+              --format json \
+              --output reports/trivy.json \
+              .security-scan
+
+      - name: Aplicar gate SCA
+        run: python security/gate.py sca reports/trivy.json
+
+     
