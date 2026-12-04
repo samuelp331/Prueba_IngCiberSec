@@ -128,6 +128,10 @@ def direct_dependencies(path):
         if line == "-r requirements.in":
             continue
 
+        # Las restricciones fijan versiones, no dependencias directas.
+        if line == "-c requirements.txt":
+            continue
+
         if line.startswith("-"):
             stop(f"Directiva no soportada en {path}: {line}")
 
