@@ -56,7 +56,7 @@ jobs:
             --settings=config.settings_production
 
       - name: Analisis estatico
-        run: bandit -r config incidentes -x incidentes/tests.py
+        run: bandit -r config fleetsec -x fleetsec/tests.py
 
       - name: Auditar dependencias
         run: pip-audit -r requirements-dev.txt
