@@ -2,6 +2,7 @@
 -r requirements.in
 bandit
 pip-audit
+packaging
 # cyclonedx-python-lib lo requiere en Python 3.12 (CI). Incluirlo tambien
 # al generar el archivo con Python 3.14 para conservar versiones y hashes.
 typing-extensions>=4.6,<5

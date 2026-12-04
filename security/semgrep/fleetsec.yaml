@@ -1,0 +1,31 @@
+rules:
+  - id: fleetsec-django-no-csrf-exempt
+    languages: [python]
+    severity: HIGH
+    message: >-
+      FleetSec no permite desactivar CSRF en las vistas.
+      Conserva la protección CSRF o documenta una excepción.
+    metadata:
+      category: security
+      technology: [django]
+      cwe:
+        - "CWE-352: Cross-Site Request Forgery (CSRF)"
+    pattern-either:
+      - pattern: |
+          @django.views.decorators.csrf.csrf_exempt
+          def $VIEW(...):
+              ...
+      - pattern: django.views.decorators.csrf.csrf_exempt(...)
+
+  - id: fleetsec-django-no-mark-safe
+    languages: [python]
+    severity: HIGH
+    message: >-
+      FleetSec prohíbe mark_safe porque omite el escape de HTML.
+      Utiliza plantillas con escape automático o revisa format_html.
+    metadata:
+      category: security
+      technology: [django]
+      cwe:
+        - "CWE-79: Cross-site Scripting"
+    pattern: django.utils.safestring.mark_safe(...)
