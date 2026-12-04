@@ -11,3 +11,5 @@ reports/
 *.log
 calculadora/
 .security-scan/
+/calculadora_imc/
+/README.md
