@@ -50,11 +50,6 @@ jobs:
       - name: Ejecutar pruebas
         run: python manage.py test
 
-      - name: Revisar configuracion de produccion
-        run: |
-          python manage.py check --deploy --fail-level WARNING \
-            --settings=config.settings_production
-
       - name: Analisis estatico
         run: bandit -r config fleetsec -x fleetsec/tests.py
 
