@@ -124,4 +124,51 @@ jobs:
       - name: Aplicar gate SCA
         run: python security/gate.py sca reports/trivy.json
 
-     
+      - name: Generar SBOM de produccion
+        run: |
+          docker run --rm \
+            --user "$(id -u):$(id -g)" \
+            -e TRIVY_CACHE_DIR=/tmp/trivy-cache \
+            -v "$PWD:/src" \
+            -w /src \
+            "$TRIVY_IMAGE" \
+            fs \
+              --format cyclonedx \
+              --output reports/sbom.cdx.json \
+              .security-scan/runtime
+
+      - name: Comprobar SBOM generado
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          sbom = json.loads(
+              Path("reports/sbom.cdx.json").read_text()
+          )
+
+          if sbom.get("bomFormat") != "CycloneDX":
+              raise SystemExit("Formato SBOM incorrecto")
+
+          if not sbom.get("components"):
+              raise SystemExit("SBOM sin componentes")
+          PY
+
+      - name: Publicar SBOM
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom-${{ github.sha }}
+          path: reports/sbom.cdx.json
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publicar informes de analisis
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-reports-${{ github.sha }}
+          path: |
+            reports/semgrep.json
+            reports/trivy.json
+          if-no-files-found: warn
+          retention-days: 14
