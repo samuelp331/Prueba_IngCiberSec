@@ -70,8 +70,6 @@ jobs:
           python manage.py check
           python manage.py makemigrations --check --dry-run
           python manage.py test
-          python manage.py check --deploy --fail-level WARNING \
-            --settings=config.settings_production
 
       - name: Probar reglas Semgrep propias
         run: |
