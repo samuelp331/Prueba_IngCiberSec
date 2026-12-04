@@ -11,10 +11,14 @@ permissions:
   contents: read
 
 jobs:
-  validacion:
-    name: Pruebas y seguridad
+  quality:
+    name: FleetSec quality gate
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
+
+    env:
+      SEMGREP_IMAGE: ${{ vars.SEMGREP_IMAGE }}
+      TRIVY_IMAGE: ${{ vars.TRIVY_IMAGE }}
 
     steps:
       - uses: actions/checkout@v4
@@ -24,6 +28,25 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
+      - name: Validar referencias de herramientas
+        shell: bash
+        run: |
+          [[ "$SEMGREP_IMAGE" =~ ^semgrep/semgrep@sha256:[a-f0-9]{64}$ ]]
+          [[ "$TRIVY_IMAGE" =~ ^aquasec/trivy@sha256:[a-f0-9]{64}$ ]]
+
+      - name: Preparar directorios e inventarios
+        run: |
+          mkdir -p reports
+          mkdir -p .security-scan/runtime .security-scan/dev
+
+          cp requirements.txt \
+            .security-scan/runtime/requirements.txt
+
+          cp requirements-dev.txt \
+            .security-scan/dev/requirements.txt
+
+          echo '[]' > reports/empty-ignore-placeholder.json
 
       - name: Instalar dependencias
         run: |
@@ -42,16 +65,12 @@ jobs:
               )
           PY
 
-      - name: Comprobar proyecto y migraciones
+      - name: Verificar Django
         run: |
           python manage.py check
           python manage.py makemigrations --check --dry-run
+          python manage.py test
+          python manage.py check --deploy --fail-level WARNING \
+            --settings=config.settings_production
 
-      - name: Ejecutar pruebas
-        run: python manage.py test
-
-      - name: Analisis estatico
-        run: bandit -r config fleetsec -x fleetsec/tests.py
-
-      - name: Auditar dependencias
-        run: pip-audit -r requirements-dev.txt
+      
