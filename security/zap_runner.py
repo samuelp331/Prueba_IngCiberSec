@@ -157,8 +157,9 @@ def run_scan():
     write_safe_html(output.with_suffix(".html"), result)
     print(json.dumps({"complete": result["complete"], "coverage": result["coverage"], "errors": result["errors"]}))
     # Las Issues se procesan antes de aplicar el gate final, incluso si hay HIGH.
-    # Un fallo previo (incluida autenticacion) detiene el paso inmediatamente.
-    return 0 if prepared else 1
+    # Conservar el fallo de ejecucion aunque existan informes parciales. El
+    # workflow procesa sus Issues y el gate con always(), sin ocultar este fallo.
+    return 0 if prepared and result["complete"] else 1
 
 
 def gate():

@@ -232,13 +232,13 @@ jobs:
         run: python security/zap_runner.py run
 
       - name: Registrar hallazgos MEDIUM en GitHub
-        if: always() && steps.zap.outcome == 'success'
+        if: always() && (steps.zap.outcome == 'success' || steps.zap.outcome == 'failure')
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: python security/zap_issues.py
+        run: python security/zap/issues.py reports/dast.json
 
       - name: Aplicar gate DAST y cobertura OpenAPI
-        if: always() && steps.zap.outcome == 'success'
+        if: always() && (steps.zap.outcome == 'success' || steps.zap.outcome == 'failure')
         run: python security/zap/gate.py reports/dast.json
 
       - name: Publicar resumen DAST saneado
