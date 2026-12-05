@@ -180,13 +180,17 @@ jobs:
           retention-days: 14
 
   staging:
-    name: Staging temporal para DAST
+    name: Staging y DAST autenticado
     needs: quality
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
+    concurrency:
+      group: fleetsec-dast-${{ github.ref }}
+      cancel-in-progress: false
     permissions:
       contents: read
+      issues: write
 
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -219,8 +223,31 @@ jobs:
       - name: Verificar commit, JWT, datos y OpenAPI
         run: python security/staging_runner.py verify
 
-      # Integrar ZAP aqui: mismo runner, Docker --network host y STAGING_URL.
-      # No mover DAST a otro job: localhost no se comparte entre runners.
+      - name: Descargar imagen ZAP verificada
+        run: docker pull "$(python security/zap_runner.py image)"
+
+      - name: Ejecutar ZAP Automation Framework con JWT
+        id: zap
+        run: python security/zap_runner.py run
+
+      - name: Registrar hallazgos MEDIUM en GitHub
+        if: always() && steps.zap.outcome == 'success'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python security/zap_issues.py
+
+      - name: Aplicar gate DAST y cobertura OpenAPI
+        if: always() && steps.zap.outcome == 'success'
+        run: python security/zap_runner.py gate
+
+      - name: Publicar resumen DAST saneado
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: dast-${{ github.sha }}
+          path: reports/dast.json
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Publicar evidencia de staging sin credenciales
         if: always()
