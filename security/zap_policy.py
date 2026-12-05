@@ -1,15 +1,15 @@
 """Politica DAST: cobertura real, hallazgos saneados y bloqueo explicito."""
-import hashlib
-import json
 import re
 from urllib.parse import urlsplit
 
 try:
     from .zap.coverage import METHODS, coverage, operations, template_for
     from .zap.severity import classify
+    from .zap.presentation import fingerprint, safe_parameter
 except ImportError:
     from zap.coverage import METHODS, coverage, operations, template_for
     from zap.severity import classify
+    from zap.presentation import fingerprint, safe_parameter
 
 
 def findings(report, schema, base):
@@ -37,13 +37,14 @@ def findings(report, schema, base):
                 if method.lower() not in METHODS:
                     method = "UNKNOWN"
                 # Nunca publicar query strings, payloads, cabeceras o evidencia cruda.
-                identity = {"rule": rule, "method": method, "path": path or "(fuera del contrato)"}
-                fingerprint = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
-                finding = {**identity, "risk": risk, "native_risk": risk, "fingerprint": fingerprint,
+                identity = {"rule": rule, "method": method, "path": path or "(fuera del contrato)",
+                            "parameter": safe_parameter(instance.get("param", ""), schema)}
+                digest = fingerprint(identity)
+                finding = {**identity, "risk": risk, "native_risk": risk, "fingerprint": digest,
                            "reference": f"https://www.zaproxy.org/docs/alerts/{rule}/"}
-                old = results.get(fingerprint)
+                old = results.get(digest)
                 if not old or list(risks.values()).index(risk) > list(risks.values()).index(old["risk"]):
-                    results[fingerprint] = finding
+                    results[digest] = finding
     return sorted(results.values(), key=lambda item: item["fingerprint"])
 
 

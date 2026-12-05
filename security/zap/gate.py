@@ -1,6 +1,5 @@
 """Gate DAST: falla cerrado ante evidencia invalida o politica incumplida."""
 import argparse
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -11,9 +10,11 @@ import yaml
 try:
     from .coverage import operations
     from .severity import classify
+    from .presentation import fingerprint
 except ImportError:
     from coverage import operations
     from severity import classify
+    from presentation import fingerprint
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -50,11 +51,10 @@ def check(summary, *, commit, inventory, evidence):
         raise ValueError("Lista de hallazgos invalida.")
     seen = set()
     for finding in findings:
-        identity = {key: finding[key] for key in ("rule", "method", "path")}
-        fingerprint = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
-        if finding["fingerprint"] != fingerprint or fingerprint in seen:
+        digest = fingerprint(finding)
+        if finding["fingerprint"] != digest or digest in seen:
             raise ValueError("Identidad de hallazgo invalida o duplicada.")
-        seen.add(fingerprint)
+        seen.add(digest)
     if classify(findings, evidence) != findings:
         raise ValueError("Severidad sin evidencia revisada o clasificacion inconsistente.")
     reasons = []

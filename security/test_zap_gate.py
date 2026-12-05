@@ -34,7 +34,7 @@ class DastGateTests(unittest.TestCase):
         return result
 
     def review(self):
-        identity = {"rule": "40018", "method": "GET", "path": "/api/items/0/"}
+        identity = {"rule": "40018", "method": "GET", "path": "/api/items/0/", "parameter": ""}
         return {"fingerprint": hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest(),
                 "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
                 "reference": "https://example.invalid/review/1", "reviewer": "test-reviewer",
