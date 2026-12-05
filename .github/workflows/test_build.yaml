@@ -181,6 +181,7 @@ jobs:
 
   staging:
     name: Staging y DAST autenticado
+    environment: staging
     needs: quality
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
