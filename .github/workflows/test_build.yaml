@@ -249,6 +249,7 @@ jobs:
           path: |
             reports/dast.json
             reports/dast.html
+            reports/coverage.json
           if-no-files-found: warn
           retention-days: 14
 

@@ -17,9 +17,11 @@ import yaml
 try:
     from .staging_runner import authenticate, request_json
     from .zap_policy import evaluate
+    from .zap.coverage import save_report
 except ImportError:
     from staging_runner import authenticate, request_json
     from zap_policy import evaluate
+    from zap.coverage import save_report
 
 ROOT = Path(__file__).resolve().parents[1]
 ZAP_IMAGE = "ghcr.io/zaproxy/zaproxy@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c"
@@ -146,6 +148,7 @@ def run_scan():
     result["commit"] = os.environ["STAGING_COMMIT"]
     result["image"] = ZAP_IMAGE
     output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    save_report(output.with_name("coverage.json"), result["coverage"], commit=result["commit"])
     write_safe_html(output.with_suffix(".html"), result)
     print(json.dumps({"complete": result["complete"], "coverage": result["coverage"], "errors": result["errors"]}))
     # Las Issues se procesan antes de aplicar el gate final, incluso si hay HIGH.

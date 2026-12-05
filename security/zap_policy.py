@@ -4,59 +4,10 @@ import json
 import re
 from urllib.parse import urlsplit
 
-METHODS = {"get", "post", "put", "patch", "delete", "head", "options", "trace"}
-
-
-def operations(schema):
-    result = {}
-    for path, item in schema.get("paths", {}).items():
-        for method, operation in item.items():
-            if method in METHODS:
-                result[(method.upper(), path)] = operation
-    if not result:
-        raise ValueError("OpenAPI sin operaciones.")
-    return result
-
-
-def template_for(path, paths):
-    # Primero rutas literales: /items/search/ antes de /items/{id}/.
-    for template in sorted(paths, key=lambda value: ("{" in value, value)):
-        pattern = "[^/]+".join(re.escape(part) for part in re.split(r"\{[^{}]+\}", template))
-        if re.fullmatch(pattern, path):
-            return template
-    return None
-
-
-def coverage(schema, har, base, token):
-    expected = operations(schema)
-    target = urlsplit(base)
-    covered = set()
-    entries = har.get("log", {}).get("entries")
-    if not isinstance(entries, list):
-        raise ValueError("HAR ausente o invalido.")
-    for entry in entries:
-        request, response = entry["request"], entry["response"]
-        url = urlsplit(request["url"])
-        if (url.scheme, url.netloc) != (target.scheme, target.netloc):
-            continue
-        path = template_for(url.path, schema["paths"])
-        key = (request["method"].upper(), path)
-        if key not in expected:
-            continue
-        headers = {h["name"].lower(): h["value"] for h in request.get("headers", [])}
-        if headers.get("authorization") != f"Bearer {token}":
-            continue
-        status = str(response["status"])
-        declared = expected[key].get("responses", {})
-        if status.startswith("2") and (status in declared or "2XX" in declared):
-            covered.add(key)
-    return {
-        "total": len(expected), "covered": len(covered),
-        "percent": round(100 * len(covered) / len(expected), 2),
-        "passed": len(covered) * 100 >= len(expected) * 80,
-        "operations": [f"{method} {path}" for method, path in sorted(covered)],
-        "missing": [f"{method} {path}" for method, path in sorted(set(expected) - covered)],
-    }
+try:
+    from .zap.coverage import METHODS, coverage, operations, template_for
+except ImportError:
+    from zap.coverage import METHODS, coverage, operations, template_for
 
 
 def findings(report, schema, base):

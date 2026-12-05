@@ -75,3 +75,6 @@ class DastAuthenticationTests(unittest.TestCase):
             self.assertFalse(result["complete"])
             self.assertFalse(result["passed"])
             self.assertNotIn("private-detail", json.dumps(result))
+            coverage = json.loads((Path(directory) / "reports/coverage.json").read_text())
+            self.assertFalse(coverage["passed"])
+            self.assertFalse(coverage["evidence_valid"])
