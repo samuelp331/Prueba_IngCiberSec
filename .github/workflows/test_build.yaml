@@ -72,6 +72,12 @@ jobs:
           python manage.py makemigrations --check --dry-run
           python manage.py test
 
+      - name: Validar contrato OpenAPI
+        run: |
+          python manage.py spectacular --validate --fail-on-warn \
+            --file reports/openapi.yaml
+          diff -u security/openapi.yaml reports/openapi.yaml
+
       - name: Probar reglas Semgrep propias
         run: |
           docker run --rm \

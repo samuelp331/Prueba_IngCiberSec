@@ -1,0 +1,588 @@
+openapi: 3.0.3
+info:
+  title: FleetSec API
+  version: 1.0.0
+  description: API de incidentes con JWT y permisos de Analista y Lector.
+paths:
+  /api/acciones/:
+    get:
+      operationId: acciones_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - acciones
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAccionList'
+          description: ''
+    post:
+      operationId: acciones_create
+      tags:
+      - acciones
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AccionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AccionRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Accion'
+          description: ''
+  /api/acciones/{id}/:
+    get:
+      operationId: acciones_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this acción de incidente.
+        required: true
+      tags:
+      - acciones
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Accion'
+          description: ''
+  /api/incidentes/:
+    get:
+      operationId: incidentes_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - incidentes
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedIncidenteList'
+          description: ''
+    post:
+      operationId: incidentes_create
+      tags:
+      - incidentes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IncidenteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/IncidenteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/IncidenteRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Incidente'
+          description: ''
+  /api/incidentes/{id}/:
+    get:
+      operationId: incidentes_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this incidente.
+        required: true
+      tags:
+      - incidentes
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Incidente'
+          description: ''
+    put:
+      operationId: incidentes_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this incidente.
+        required: true
+      tags:
+      - incidentes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IncidenteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/IncidenteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/IncidenteRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Incidente'
+          description: ''
+    patch:
+      operationId: incidentes_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this incidente.
+        required: true
+      tags:
+      - incidentes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedIncidenteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedIncidenteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedIncidenteRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Incidente'
+          description: ''
+  /api/me/:
+    get:
+      operationId: me_retrieve
+      tags:
+      - me
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+          description: ''
+  /api/token/:
+    post:
+      operationId: token_create
+      description: |-
+        Takes a set of user credentials and returns an access and refresh JSON web
+        token pair to prove the authentication of those credentials.
+      tags:
+      - token
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenObtainPairRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenObtainPairRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenObtainPairRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenObtainPair'
+          description: ''
+  /api/token/refresh/:
+    post:
+      operationId: token_refresh_create
+      description: |-
+        Takes a refresh type JSON web token and returns an access type JSON web
+        token if the refresh token is valid.
+      tags:
+      - token
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenRefresh'
+          description: ''
+components:
+  schemas:
+    Accion:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        incidente:
+          type: integer
+        tipo:
+          $ref: '#/components/schemas/TipoEnum'
+        descripcion:
+          type: string
+          maxLength: 5000
+        referencia_evidencia:
+          type: string
+          description: Identificador de evidencia. No incluyas claves o tokens.
+          maxLength: 200
+        autor:
+          type: integer
+          readOnly: true
+        creado_en:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - autor
+      - creado_en
+      - descripcion
+      - id
+      - incidente
+      - tipo
+    AccionRequest:
+      type: object
+      properties:
+        incidente:
+          type: integer
+        tipo:
+          $ref: '#/components/schemas/TipoEnum'
+        descripcion:
+          type: string
+          minLength: 1
+          maxLength: 5000
+        referencia_evidencia:
+          type: string
+          description: Identificador de evidencia. No incluyas claves o tokens.
+          maxLength: 200
+      required:
+      - descripcion
+      - incidente
+      - tipo
+    EstadoEnum:
+      enum:
+      - nuevo
+      - investigacion
+      - contenido
+      - cerrado
+      type: string
+      description: |-
+        * `nuevo` - Nuevo
+        * `investigacion` - En investigación
+        * `contenido` - Contenido
+        * `cerrado` - Cerrado
+    HipotesisEnum:
+      enum:
+      - pendiente
+      - confirmada
+      - descartada
+      type: string
+      description: |-
+        * `pendiente` - Pendiente de verificar
+        * `confirmada` - Confirmada
+        * `descartada` - Descartada
+    Incidente:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        titulo:
+          type: string
+          maxLength: 200
+        descripcion:
+          type: string
+          maxLength: 5000
+        alerta_recibida_en:
+          type: string
+          format: date-time
+        prioridad:
+          $ref: '#/components/schemas/PrioridadEnum'
+        estado:
+          $ref: '#/components/schemas/EstadoEnum'
+        hipotesis:
+          $ref: '#/components/schemas/HipotesisEnum'
+        responsable:
+          type: integer
+          nullable: true
+        volumen_saliente_gb:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+          description: Volumen reportado; no implica exfiltración confirmada.
+        creado_en:
+          type: string
+          format: date-time
+          readOnly: true
+        actualizado_en:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - actualizado_en
+      - creado_en
+      - descripcion
+      - id
+      - titulo
+    IncidenteRequest:
+      type: object
+      properties:
+        titulo:
+          type: string
+          minLength: 1
+          maxLength: 200
+        descripcion:
+          type: string
+          minLength: 1
+          maxLength: 5000
+        alerta_recibida_en:
+          type: string
+          format: date-time
+        prioridad:
+          $ref: '#/components/schemas/PrioridadEnum'
+        estado:
+          $ref: '#/components/schemas/EstadoEnum'
+        hipotesis:
+          $ref: '#/components/schemas/HipotesisEnum'
+        responsable:
+          type: integer
+          nullable: true
+        volumen_saliente_gb:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+          description: Volumen reportado; no implica exfiltración confirmada.
+      required:
+      - descripcion
+      - titulo
+    Me:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        username:
+          type: string
+          readOnly: true
+          description: Required. 150 characters or fewer. Letters, digits and @/./+/-/_
+            only.
+        roles:
+          type: array
+          items:
+            type: string
+          readOnly: true
+      required:
+      - id
+      - roles
+      - username
+    PaginatedAccionList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Accion'
+    PaginatedIncidenteList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Incidente'
+    PatchedIncidenteRequest:
+      type: object
+      properties:
+        titulo:
+          type: string
+          minLength: 1
+          maxLength: 200
+        descripcion:
+          type: string
+          minLength: 1
+          maxLength: 5000
+        alerta_recibida_en:
+          type: string
+          format: date-time
+        prioridad:
+          $ref: '#/components/schemas/PrioridadEnum'
+        estado:
+          $ref: '#/components/schemas/EstadoEnum'
+        hipotesis:
+          $ref: '#/components/schemas/HipotesisEnum'
+        responsable:
+          type: integer
+          nullable: true
+        volumen_saliente_gb:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+          description: Volumen reportado; no implica exfiltración confirmada.
+    PrioridadEnum:
+      enum:
+      - baja
+      - media
+      - alta
+      - critica
+      type: string
+      description: |-
+        * `baja` - Baja
+        * `media` - Media
+        * `alta` - Alta
+        * `critica` - Crítica
+    TipoEnum:
+      enum:
+      - investigacion
+      - contencion
+      - recuperacion
+      - nota
+      type: string
+      description: |-
+        * `investigacion` - Investigación
+        * `contencion` - Contención
+        * `recuperacion` - Recuperación
+        * `nota` - Nota de seguimiento
+    TokenObtainPair:
+      type: object
+      properties:
+        access:
+          type: string
+          readOnly: true
+        refresh:
+          type: string
+          readOnly: true
+      required:
+      - access
+      - refresh
+    TokenObtainPairRequest:
+      type: object
+      properties:
+        username:
+          type: string
+          writeOnly: true
+          minLength: 1
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - password
+      - username
+    TokenRefresh:
+      type: object
+      properties:
+        access:
+          type: string
+          readOnly: true
+      required:
+      - access
+    TokenRefreshRequest:
+      type: object
+      properties:
+        refresh:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - refresh
+  securitySchemes:
+    jwtAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
