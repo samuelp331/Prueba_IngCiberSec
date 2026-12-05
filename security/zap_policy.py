@@ -6,21 +6,25 @@ from urllib.parse import urlsplit
 
 try:
     from .zap.coverage import METHODS, coverage, operations, template_for
+    from .zap.severity import classify
 except ImportError:
     from zap.coverage import METHODS, coverage, operations, template_for
+    from zap.severity import classify
 
 
 def findings(report, schema, base):
-    if "site" not in report or not isinstance(report["site"], list):
+    if not isinstance(report, dict) or not isinstance(report.get("site"), list) or not report["site"]:
         raise ValueError("Informe ZAP ausente o invalido.")
     target = urlsplit(base)
     results = {}
-    risks = {"0": "INFO", "1": "LOW", "2": "MEDIUM", "3": "HIGH", "4": "CRITICAL"}
+    risks = {"0": "INFO", "1": "LOW", "2": "MEDIUM", "3": "HIGH"}
     for site in report["site"]:
         origin = urlsplit(site["@name"])
         if (origin.scheme, origin.netloc) != (target.scheme, target.netloc):
             raise ValueError("El informe contiene un destino fuera de staging.")
-        for alert in site.get("alerts", []):
+        if not isinstance(site.get("alerts"), list):
+            raise ValueError("Falta la lista de alertas ZAP.")
+        for alert in site["alerts"]:
             risk = risks.get(str(alert["riskcode"]))
             if risk is None:
                 raise ValueError("Severidad ZAP desconocida.")
@@ -35,7 +39,7 @@ def findings(report, schema, base):
                 # Nunca publicar query strings, payloads, cabeceras o evidencia cruda.
                 identity = {"rule": rule, "method": method, "path": path or "(fuera del contrato)"}
                 fingerprint = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
-                finding = {**identity, "risk": risk, "fingerprint": fingerprint,
+                finding = {**identity, "risk": risk, "native_risk": risk, "fingerprint": fingerprint,
                            "reference": f"https://www.zaproxy.org/docs/alerts/{rule}/"}
                 old = results.get(fingerprint)
                 if not old or list(risks.values()).index(risk) > list(risks.values()).index(old["risk"]):
@@ -43,17 +47,18 @@ def findings(report, schema, base):
     return sorted(results.values(), key=lambda item: item["fingerprint"])
 
 
-def evaluate(schema, har, report, base, token, *, scan_ok, auth_ok):
+def evaluate(schema, har, report, base, token, *, scan_ok, auth_ok, evidence=None):
     result = {"schema_version": 1, "complete": False, "passed": False,
-              "errors": [], "findings": [], "coverage": None}
+              "errors": [], "findings": [], "coverage": None,
+              "scan_ok": scan_ok is True, "auth_ok": auth_ok is True}
     if not scan_ok:
         result["errors"].append("ZAP no termino correctamente (error, advertencia o timeout).")
     if not auth_ok:
         result["errors"].append("La identidad JWT no se mantuvo valida al terminar.")
     try:
         result["coverage"] = coverage(schema, har, base, token)
-        result["findings"] = findings(report, schema, base)
-    except (KeyError, TypeError, ValueError) as error:
+        result["findings"] = classify(findings(report, schema, base), [] if evidence is None else evidence)
+    except (KeyError, TypeError, ValueError, AttributeError) as error:
         result["errors"].append(f"Evidencia DAST invalida: {type(error).__name__}")
         return result
     result["complete"] = scan_ok and auth_ok

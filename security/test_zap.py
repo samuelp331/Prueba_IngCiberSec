@@ -70,8 +70,8 @@ class ZapPolicyTests(unittest.TestCase):
         return {"riskcode": str(risk), "pluginid": "10038", "evidence": "secret",
                 "instances": [{"uri": BASE + "/api/incidentes/1/?token=secret", "method": "GET"}]}
 
-    def test_high_and_critical_block_medium_does_not(self):
-        for risk, passed in ((2, True), (3, False), (4, False)):
+    def test_high_blocks_medium_does_not(self):
+        for risk, passed in ((2, True), (3, False)):
             with self.subTest(risk=risk):
                 self.report["site"][0]["alerts"] = [self.alert(risk)]
                 result = evaluate(self.schema, self.har, self.report, BASE, "test-token", scan_ok=True, auth_ok=True)
@@ -82,9 +82,10 @@ class ZapPolicyTests(unittest.TestCase):
     def test_missing_report_unknown_risk_and_incomplete_scan_fail_closed(self):
         for scan, auth, report in ((False, True, self.report), (True, False, self.report), (True, True, {})):
             self.assertFalse(evaluate(self.schema, self.har, report, BASE, "test-token", scan_ok=scan, auth_ok=auth)["passed"])
-        self.report["site"][0]["alerts"] = [self.alert(99)]
-        with self.assertRaises(ValueError):
-            findings(self.report, self.schema, BASE)
+        for risk in (4, 99):
+            self.report["site"][0]["alerts"] = [self.alert(risk)]
+            with self.assertRaises(ValueError):
+                findings(self.report, self.schema, BASE)
 
     def test_existing_medium_issue_is_updated_and_reopened(self):
         self.report["site"][0]["alerts"] = [self.alert(2)]

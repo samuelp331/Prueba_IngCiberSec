@@ -18,10 +18,12 @@ try:
     from .staging_runner import authenticate, request_json
     from .zap_policy import evaluate
     from .zap.coverage import save_report
+    from .zap.gate import main as gate_main
 except ImportError:
     from staging_runner import authenticate, request_json
     from zap_policy import evaluate
     from zap.coverage import save_report
+    from zap.gate import main as gate_main
 
 ROOT = Path(__file__).resolve().parents[1]
 ZAP_IMAGE = "ghcr.io/zaproxy/zaproxy@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c"
@@ -108,7 +110,8 @@ def run_scan():
     output = ROOT / "reports/dast.json"
     output.parent.mkdir(exist_ok=True)
     result = {"schema_version": 1, "complete": False, "passed": False,
-              "errors": ["El escaneo no pudo iniciarse."], "findings": [], "coverage": None}
+              "errors": ["El escaneo no pudo iniciarse."], "findings": [], "coverage": None,
+              "scan_ok": False, "auth_ok": False}
     prepared = False
     try:
         with tempfile.TemporaryDirectory(prefix="fleetsec-zap-", dir=os.environ.get("RUNNER_TEMP")) as directory:
@@ -138,12 +141,14 @@ def run_scan():
                 path = private / name
                 return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
             result = evaluate(schema, read("coverage.har"), read("zap.json"), base, token,
-                              scan_ok=scan_ok, auth_ok=auth_ok)
+                              scan_ok=scan_ok, auth_ok=auth_ok,
+                              evidence=json.loads((ROOT / "security/zap/severity-evidence.json").read_text(encoding="utf-8")))
             if not (private / "zap.html").is_file() or not (private / "zap.html").stat().st_size:
                 result["complete"] = result["passed"] = False
                 result["errors"].append("ZAP no genero el informe HTML.")
     except Exception as error:
         # El texto de excepciones HTTP/subprocess podria contener secretos.
+        result["complete"] = result["passed"] = False
         result["errors"] = [f"Fallo de ejecucion DAST ({type(error).__name__})."]
     result["commit"] = os.environ["STAGING_COMMIT"]
     result["image"] = ZAP_IMAGE
@@ -157,10 +162,7 @@ def run_scan():
 
 
 def gate():
-    result = json.loads((ROOT / "reports/dast.json").read_text())
-    if result.get("commit") != os.environ["STAGING_COMMIT"] or not result.get("complete") or not result.get("passed"):
-        raise SystemExit("DAST rechazado: consultar reports/dast.json.")
-    print("DAST aprobado: cobertura >= 80%, autenticado y sin HIGH/CRITICAL.")
+    raise SystemExit(gate_main([]))
 
 
 if __name__ == "__main__":

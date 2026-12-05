@@ -239,7 +239,7 @@ jobs:
 
       - name: Aplicar gate DAST y cobertura OpenAPI
         if: always() && steps.zap.outcome == 'success'
-        run: python security/zap_runner.py gate
+        run: python security/zap/gate.py reports/dast.json
 
       - name: Publicar resumen DAST saneado
         if: always()
