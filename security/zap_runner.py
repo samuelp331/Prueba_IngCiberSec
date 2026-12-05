@@ -11,10 +11,10 @@ import uuid
 import yaml
 
 try:
-    from .staging_runner import request_json
+    from .staging_runner import authenticate, request_json
     from .zap_policy import evaluate
 except ImportError:
-    from staging_runner import request_json
+    from staging_runner import authenticate, request_json
     from zap_policy import evaluate
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -59,16 +59,7 @@ def prepare(private, base):
     committed = yaml.safe_load((ROOT / "security/openapi.yaml").read_text(encoding="utf-8"))
     if status != 200 or schema != committed:
         raise ValueError("El contrato servido no coincide con el contrato versionado.")
-    status, tokens = request_json(base, "/api/token/", data={
-        "username": os.environ["STAGING_DAST_USERNAME"],
-        "password": os.environ["STAGING_DAST_PASSWORD"],
-    })
-    if status != 200 or not tokens.get("access"):
-        raise ValueError("No se pudo autenticar ZAP.")
-    token = tokens["access"]
-    status, identity = request_json(base, "/api/me/", token=token)
-    if status != 200 or identity.get("username") != os.environ["STAGING_DAST_USERNAME"] or identity.get("roles") != ["Analista"]:
-        raise ValueError("Identidad previa al escaneo incorrecta.")
+    token = authenticate(base, os.environ["STAGING_DAST_USERNAME"], os.environ["STAGING_DAST_PASSWORD"])
     (private / "openapi.json").write_text(json.dumps(schema), encoding="utf-8")
     (private / "plan.yaml").write_text(yaml.safe_dump(build_plan(base, schema, fixture, token)), encoding="utf-8")
     return schema, token
@@ -80,10 +71,12 @@ def run_scan():
     output.parent.mkdir(exist_ok=True)
     result = {"schema_version": 1, "complete": False, "passed": False,
               "errors": ["El escaneo no pudo iniciarse."], "findings": [], "coverage": None}
+    prepared = False
     try:
         with tempfile.TemporaryDirectory(prefix="fleetsec-zap-", dir=os.environ.get("RUNNER_TEMP")) as directory:
             private = Path(directory)
             schema, token = prepare(private, base)
+            prepared = True
             environment = dict(os.environ, ZAP_AUTH_HEADER="Authorization",
                                ZAP_AUTH_HEADER_VALUE=f"Bearer {token}", ZAP_AUTH_HEADER_SITE="127.0.0.1")
             name = "fleetsec-zap-" + uuid.uuid4().hex
@@ -116,7 +109,8 @@ def run_scan():
     output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"complete": result["complete"], "coverage": result["coverage"], "errors": result["errors"]}))
     # Las Issues se procesan antes de aplicar el gate final, incluso si hay HIGH.
-    return 0
+    # Un fallo previo (incluida autenticacion) detiene el paso inmediatamente.
+    return 0 if prepared else 1
 
 
 def gate():

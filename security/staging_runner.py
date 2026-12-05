@@ -66,6 +66,33 @@ def request_json(base, path, *, data=None, token=None):
         return error.code, {}
 
 
+def mask_token(value):
+    # Registrar el secreto antes de cualquier uso; no imprimirlo fuera de Actions.
+    if os.environ.get("GITHUB_ACTIONS") == "true" and isinstance(value, str) and value:
+        escaped = value.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+        print(f"::add-mask::{escaped}", flush=True)
+
+
+def authenticate(base, username, password):
+    status, _ = request_json(base, "/api/me/")
+    if status != 401:
+        raise ValueError("El endpoint de identidad no rechaza peticiones anonimas.")
+    status, tokens = request_json(base, "/api/token/", data={
+        "username": username, "password": password,
+    })
+    if not isinstance(tokens, dict):
+        raise ValueError("Respuesta de autenticacion no valida.")
+    for key in ("access", "refresh"):
+        mask_token(tokens.get(key))
+    token = tokens.get("access")
+    if status != 200 or not isinstance(token, str) or not token.strip():
+        raise ValueError("No se pudo obtener un JWT para la cuenta DAST.")
+    status, identity = request_json(base, "/api/me/", token=token)
+    if status != 200 or not isinstance(identity, dict) or identity.get("username") != username or identity.get("roles") != ["Analista"]:
+        raise ValueError("La identidad autenticada no es el Analista de pruebas.")
+    return token
+
+
 def verify(base, commit, username, password, *, wait_seconds=45):
     deadline = time.monotonic() + wait_seconds
     while True:
@@ -81,18 +108,7 @@ def verify(base, commit, username, password, *, wait_seconds=45):
     if health != {"status": "ok", "commit": commit}:
         raise ValueError("El commit servido no coincide con el checkout.")
 
-    status, _ = request_json(base, "/api/me/")
-    if status != 401:
-        raise ValueError("El endpoint de identidad no rechaza peticiones anonimas.")
-    status, tokens = request_json(base, "/api/token/", data={
-        "username": username, "password": password,
-    })
-    if status != 200 or not tokens.get("access"):
-        raise ValueError("No se pudo obtener un JWT para la cuenta DAST.")
-    token = tokens["access"]
-    status, identity = request_json(base, "/api/me/", token=token)
-    if status != 200 or identity.get("username") != username or identity.get("roles") != ["Analista"]:
-        raise ValueError("La identidad autenticada no es el Analista de pruebas.")
+    token = authenticate(base, username, password)
 
     fixture_ids = {}
     for resource in ("incidentes", "acciones"):
