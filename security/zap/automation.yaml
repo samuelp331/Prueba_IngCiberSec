@@ -37,3 +37,9 @@ jobs:
       reportDir: /zap/wrk
       reportFile: zap.json
       reportTitle: FleetSec authenticated DAST
+  - type: report
+    parameters:
+      template: traditional-html
+      reportDir: /zap/wrk
+      reportFile: zap.html
+      reportTitle: FleetSec authenticated DAST

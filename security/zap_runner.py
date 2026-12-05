@@ -1,13 +1,17 @@
 """Ejecuta ZAP AF contra staging local y conserva solo evidencia saneada."""
 import argparse
+from html import escape
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
 import tempfile
+import time
 import uuid
+from urllib.parse import urlsplit
 
+import jwt
 import yaml
 
 try:
@@ -19,13 +23,44 @@ except ImportError:
 
 ROOT = Path(__file__).resolve().parents[1]
 ZAP_IMAGE = "ghcr.io/zaproxy/zaproxy@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c"
+SCAN_TIMEOUT_SECONDS = 720
+TOKEN_MARGIN_SECONDS = 60
+
+
+def staging_host(base):
+    parsed = urlsplit(base)
+    if (parsed.scheme != "http" or parsed.hostname not in {"127.0.0.1", "localhost"}
+            or parsed.username or parsed.password or parsed.path or parsed.query or parsed.fragment):
+        raise ValueError("ZAP solo puede analizar la raiz del staging loopback.")
+    return parsed.hostname
+
+
+def ensure_token_budget(token):
+    # La firma se valida en la API mediante /api/me/. Aqui solo leemos la
+    # expiracion para planificar el timeout; esto no autentica al usuario.
+    claims = jwt.decode(token, options={"verify_signature": False})
+    expiration = claims.get("exp")
+    if not isinstance(expiration, (int, float)) or expiration - time.time() < SCAN_TIMEOUT_SECONDS + TOKEN_MARGIN_SECONDS:
+        raise ValueError("El JWT no tiene vigencia suficiente para completar ZAP.")
+
+
+def write_safe_html(output, result):
+    # Solo datos ya saneados por zap_policy; nunca convertir el informe crudo.
+    content = escape(json.dumps(result, indent=2, ensure_ascii=False))
+    output.write_text(
+        '<!doctype html><html lang="es"><meta charset="utf-8">'
+        '<title>FleetSec DAST</title><h1>FleetSec: resultado DAST</h1>'
+        '<p>Resumen saneado de cobertura, autenticacion y hallazgos.</p>'
+        f'<pre>{content}</pre></html>', encoding="utf-8",
+    )
 
 
 def build_plan(base, schema, fixture, token):
+    staging_host(base)
     plan = yaml.safe_load((ROOT / "security/zap/automation.yaml").read_text())
     plan["env"]["contexts"] = [{
         "name": "fleetsec", "urls": [base + "/api/"],
-        "includePaths": [re.escape(base) + r"/api/.*"],
+        "includePaths": ["^" + re.escape(base) + r"/api/.*$"],
     }]
     plan["jobs"][0]["parameters"]["targetUrl"] = base
     incident = fixture["fixtures"]["incidentes"][0]
@@ -60,6 +95,7 @@ def prepare(private, base):
     if status != 200 or schema != committed:
         raise ValueError("El contrato servido no coincide con el contrato versionado.")
     token = authenticate(base, os.environ["STAGING_DAST_USERNAME"], os.environ["STAGING_DAST_PASSWORD"])
+    ensure_token_budget(token)
     (private / "openapi.json").write_text(json.dumps(schema), encoding="utf-8")
     (private / "plan.yaml").write_text(yaml.safe_dump(build_plan(base, schema, fixture, token)), encoding="utf-8")
     return schema, token
@@ -78,7 +114,7 @@ def run_scan():
             schema, token = prepare(private, base)
             prepared = True
             environment = dict(os.environ, ZAP_AUTH_HEADER="Authorization",
-                               ZAP_AUTH_HEADER_VALUE=f"Bearer {token}", ZAP_AUTH_HEADER_SITE="127.0.0.1")
+                               ZAP_AUTH_HEADER_VALUE=f"Bearer {token}", ZAP_AUTH_HEADER_SITE=staging_host(base))
             name = "fleetsec-zap-" + uuid.uuid4().hex
             command = ["docker", "run", "--rm", "--name", name, "--network", "host",
                        "--user", f"{os.getuid()}:{os.getgid()}", "-e", "HOME=/tmp",
@@ -88,7 +124,7 @@ def run_scan():
             # Logs, plan y HAR pueden contener tokens; nunca se publican.
             with (private / "zap.log").open("w", encoding="utf-8") as log:
                 try:
-                    execution = subprocess.run(command, env=environment, stdout=log, stderr=subprocess.STDOUT, timeout=720)
+                    execution = subprocess.run(command, env=environment, stdout=log, stderr=subprocess.STDOUT, timeout=SCAN_TIMEOUT_SECONDS)
                     scan_ok = execution.returncode == 0
                 except subprocess.TimeoutExpired:
                     scan_ok = False
@@ -101,12 +137,16 @@ def run_scan():
                 return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
             result = evaluate(schema, read("coverage.har"), read("zap.json"), base, token,
                               scan_ok=scan_ok, auth_ok=auth_ok)
+            if not (private / "zap.html").is_file() or not (private / "zap.html").stat().st_size:
+                result["complete"] = result["passed"] = False
+                result["errors"].append("ZAP no genero el informe HTML.")
     except Exception as error:
         # El texto de excepciones HTTP/subprocess podria contener secretos.
         result["errors"] = [f"Fallo de ejecucion DAST ({type(error).__name__})."]
     result["commit"] = os.environ["STAGING_COMMIT"]
     result["image"] = ZAP_IMAGE
     output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    write_safe_html(output.with_suffix(".html"), result)
     print(json.dumps({"complete": result["complete"], "coverage": result["coverage"], "errors": result["errors"]}))
     # Las Issues se procesan antes de aplicar el gate final, incluso si hay HIGH.
     # Un fallo previo (incluida autenticacion) detiene el paso inmediatamente.

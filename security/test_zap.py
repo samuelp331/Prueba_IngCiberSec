@@ -1,15 +1,18 @@
 import copy
 import json
 import os
+import re
+import tempfile
 from pathlib import Path
 import unittest
 from unittest.mock import patch
 
 import yaml
+import jwt
 
 from security.zap_policy import coverage, evaluate, findings
 from security.zap_issues import publish
-from security.zap_runner import build_plan
+from security.zap_runner import build_plan, ensure_token_budget, write_safe_html
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = "http://127.0.0.1:8000"
@@ -107,4 +110,34 @@ class ZapPolicyTests(unittest.TestCase):
     def test_plan_requires_warnings_to_fail_and_exports_real_traffic(self):
         self.assertTrue(self.plan["env"]["parameters"]["failOnWarning"])
         self.assertEqual([job["type"] for job in self.plan["jobs"]],
-                         ["openapi", "requestor", "export", "activeScan", "passiveScan-wait", "report"])
+                         ["openapi", "requestor", "export", "activeScan", "passiveScan-wait", "report", "report"])
+        self.assertEqual([job["parameters"]["template"] for job in self.plan["jobs"] if job["type"] == "report"],
+                         ["traditional-json", "traditional-html"])
+        self.assertEqual(self.plan["jobs"][0]["parameters"]["targetUrl"], BASE)
+
+    def test_context_only_matches_staging_api(self):
+        pattern = self.plan["env"]["contexts"][0]["includePaths"][0]
+        self.assertTrue(re.fullmatch(pattern, BASE + "/api/me/"))
+        for url in (BASE + "/admin/", "https://other.invalid/api/me/", "http://127.0.0.1:8001/api/me/", BASE + ".other.invalid/api/me/"):
+            self.assertIsNone(re.fullmatch(pattern, url))
+        with self.assertRaises(ValueError):
+            build_plan("https://external.invalid", self.schema, {}, "example")
+
+    def test_token_must_outlive_scan_with_margin(self):
+        for expiration, valid in ((1900, True), (1780, True), (1779, False), (999, False), (None, False)):
+            claims = {"exp": expiration} if expiration is not None else {}
+            token = jwt.encode(claims, "test-signing-key-with-at-least-32-characters", algorithm="HS256")
+            with self.subTest(expiration=expiration), patch("security.zap_runner.time.time", return_value=1000):
+                if valid:
+                    ensure_token_budget(token)
+                else:
+                    with self.assertRaises(ValueError):
+                        ensure_token_budget(token)
+
+    def test_html_escapes_content(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "dast.html"
+            write_safe_html(path, {"errors": ["<script>alert(1)</script>"]})
+            content = path.read_text(encoding="utf-8")
+            self.assertNotIn("<script>", content)
+            self.assertIn("&lt;script&gt;", content)
