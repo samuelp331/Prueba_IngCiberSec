@@ -1,0 +1,39 @@
+# El runner completa contexto, contrato, JWT y solicitudes en un directorio privado.
+env:
+  contexts: []
+  parameters:
+    failOnError: true
+    failOnWarning: true
+    progressToStdout: false
+jobs:
+  - type: openapi
+    parameters:
+      apiFile: /zap/wrk/openapi.json
+      context: fleetsec
+  - type: requestor
+    requests: []
+  - type: export
+    parameters:
+      context: fleetsec
+      type: har
+      source: all
+      fileName: /zap/wrk/coverage.har
+  - type: activeScan
+    parameters:
+      context: fleetsec
+      threadPerHost: 2
+      # Sin cortes silenciosos: el timeout externo rechaza un analisis incompleto.
+      maxScanDurationInMins: 0
+      maxRuleDurationInMins: 0
+    policyDefinition:
+      defaultStrength: Low
+      defaultThreshold: Medium
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 2
+  - type: report
+    parameters:
+      template: traditional-json
+      reportDir: /zap/wrk
+      reportFile: zap.json
+      reportTitle: FleetSec authenticated DAST
