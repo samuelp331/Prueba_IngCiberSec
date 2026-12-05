@@ -71,6 +71,7 @@ jobs:
           python manage.py check
           python manage.py makemigrations --check --dry-run
           python manage.py test
+          python -m unittest discover -s security -p 'test_*.py'
 
       - name: Validar contrato OpenAPI
         run: |
@@ -177,3 +178,66 @@ jobs:
             reports/trivy.json
           if-no-files-found: warn
           retention-days: 14
+
+  staging:
+    name: Staging temporal para DAST
+    needs: quality
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependencias de aplicacion
+        run: python -m pip install --require-hashes -r requirements.txt
+
+      - name: Preparar entorno aislado y credenciales temporales
+        run: python security/staging_runner.py prepare
+
+      - name: Migrar y crear datos ficticios
+        run: |
+          python manage.py migrate --noinput
+          python manage.py seed_staging
+
+      - name: Arrancar staging en loopback
+        shell: bash
+        run: |
+          python manage.py runserver 127.0.0.1:8000 --noreload \
+            > "$RUNNER_TEMP/fleetsec-staging.log" 2>&1 &
+          echo "$!" > "$RUNNER_TEMP/fleetsec-staging.pid"
+
+      - name: Verificar commit, JWT, datos y OpenAPI
+        run: python security/staging_runner.py verify
+
+      # Integrar ZAP aqui: mismo runner, Docker --network host y STAGING_URL.
+      # No mover DAST a otro job: localhost no se comparte entre runners.
+
+      - name: Publicar evidencia de staging sin credenciales
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: staging-${{ github.sha }}
+          path: reports/staging.json
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Detener staging
+        if: always()
+        shell: bash
+        run: |
+          if [ -f "$RUNNER_TEMP/fleetsec-staging.pid" ]; then
+            pid="$(cat "$RUNNER_TEMP/fleetsec-staging.pid")"
+            if kill -0 "$pid" 2>/dev/null; then
+              kill "$pid"
+            fi
+          fi
