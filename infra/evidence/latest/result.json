@@ -1,0 +1,6 @@
+{
+  "status": "PASS",
+  "operational_aws_verification": "FAIL: no AWS account/evidence",
+  "apply_executed": false,
+  "push_executed": false
+}

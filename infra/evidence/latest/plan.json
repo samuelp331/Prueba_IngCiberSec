@@ -1,0 +1,8 @@
+{
+  "exit_code": 0,
+  "managed_resources": 216,
+  "creates": 216,
+  "deletes": 0,
+  "aws_calls": "No remote data sources; plan succeeded with deliberately invalid credentials.",
+  "scope": "configuration planning only; no AWS deployment"
+}

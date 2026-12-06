@@ -1,0 +1,370 @@
+{
+  "summary": {
+    "passed": 415,
+    "failed": 0,
+    "skipped": 71,
+    "parsing_errors": 0,
+    "resource_count": 216,
+    "checkov_version": "3.2.495"
+  },
+  "failed": [],
+  "skipped": [
+    {
+      "check": "CKV_AWS_26",
+      "resource": "module.baseline.module.regional[\"us-east-1\"].aws_sns_topic.alerts",
+      "reason": "Checkov plan treats a new CMK ARN as absent before apply. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV_AWS_26",
+      "resource": "module.baseline.module.regional[\"us-west-2\"].aws_sns_topic.alerts",
+      "reason": "Checkov plan treats a new CMK ARN as absent before apply. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV_AWS_305",
+      "resource": "module.baseline.aws_cloudfront_distribution.api",
+      "reason": "API paths have no default index document. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV_AWS_310",
+      "resource": "module.baseline.aws_cloudfront_distribution.api",
+      "reason": "One Multi-AZ ALB origin; automatic CloudFront failover cannot recover API writes. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV_AWS_374",
+      "resource": "module.baseline.aws_cloudfront_distribution.api",
+      "reason": "WAF enforces CO PE US and narrow geography-only exceptions; duplicate CDN geofilter would prevent those exceptions. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV_AWS_272",
+      "resource": "module.baseline.aws_lambda_function.rotation",
+      "reason": "No AWS Signer account for the offline artifact; package SHA256 is recorded. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV_AWS_116",
+      "resource": "module.baseline.aws_lambda_function.rotation",
+      "reason": "Secrets Manager invokes the four steps synchronously; asynchronous DLQ is not used for these failures. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV_AWS_50",
+      "resource": "module.baseline.aws_lambda_function.rotation",
+      "reason": "Database rotation does not export credential-bearing execution traces to X-Ray. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV2_AWS_3",
+      "resource": "module.baseline.module.regional[\"us-east-1\"].aws_guardduty_detector.main",
+      "reason": "Standalone account scope has no AWS Organizations administrator/member relationship. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV2_AWS_3",
+      "resource": "module.baseline.module.regional[\"us-west-2\"].aws_guardduty_detector.main",
+      "reason": "Standalone account scope has no AWS Organizations administrator/member relationship. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV2_AWS_62",
+      "resource": "module.baseline.aws_s3_bucket.main[\"access\"]",
+      "reason": "Plan graph cannot link for_each bucket notification resources. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV2_AWS_62",
+      "resource": "module.baseline.aws_s3_bucket.main[\"alb\"]",
+      "reason": "Plan graph cannot link for_each bucket notification resources. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV2_AWS_62",
+      "resource": "module.baseline.aws_s3_bucket.main[\"audit\"]",
+      "reason": "Plan graph cannot link for_each bucket notification resources. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV2_AWS_62",
+      "resource": "module.baseline.aws_s3_bucket.main[\"cdn\"]",
+      "reason": "Plan graph cannot link for_each bucket notification resources. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV2_AWS_62",
+      "resource": "module.baseline.aws_s3_bucket.main[\"telemetry\"]",
+      "reason": "Plan graph cannot link for_each bucket notification resources. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV2_AWS_62",
+      "resource": "module.baseline.aws_s3_bucket.main[\"uploads\"]",
+      "reason": "Plan graph cannot link for_each bucket notification resources. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV2_AWS_65",
+      "resource": "module.baseline.aws_s3_bucket_ownership_controls.main[\"cdn\"]",
+      "reason": "Only cdn permits ACLs because CloudFront legacy log delivery requires them. Other buckets enforce ownership. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV2_AWS_47",
+      "resource": "module.baseline.aws_cloudfront_distribution.api",
+      "reason": "Plan graph cannot link the distribution through a child-module WAF ARN. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV2_AWS_57",
+      "resource": "module.baseline.aws_secretsmanager_secret.django",
+      "reason": "Django signing-key rollover requires coordinated SECRET_KEY_FALLBACKS and JWT session policy, not database rotation. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV2_AWS_5",
+      "resource": "module.baseline.aws_security_group.service[\"app\"]",
+      "reason": "Plan graph cannot link unknown SG IDs to new workload resources. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV2_AWS_5",
+      "resource": "module.baseline.aws_security_group.service[\"data\"]",
+      "reason": "Plan graph cannot link unknown SG IDs to new workload resources. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV2_AWS_5",
+      "resource": "module.baseline.aws_security_group.service[\"endpoints\"]",
+      "reason": "Plan graph cannot link unknown SG IDs to new workload resources. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV2_AWS_5",
+      "resource": "module.baseline.aws_security_group.service[\"rotation\"]",
+      "reason": "Plan graph cannot link unknown SG IDs to new workload resources. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV2_AWS_61",
+      "resource": "module.baseline.aws_s3_bucket.main[\"access\"]",
+      "reason": "Checkov plan loses for_each associations to standalone bucket controls. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV2_AWS_61",
+      "resource": "module.baseline.aws_s3_bucket.main[\"alb\"]",
+      "reason": "Checkov plan loses for_each associations to standalone bucket controls. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV2_AWS_61",
+      "resource": "module.baseline.aws_s3_bucket.main[\"audit\"]",
+      "reason": "Checkov plan loses for_each associations to standalone bucket controls. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV2_AWS_61",
+      "resource": "module.baseline.aws_s3_bucket.main[\"cdn\"]",
+      "reason": "Checkov plan loses for_each associations to standalone bucket controls. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV2_AWS_61",
+      "resource": "module.baseline.aws_s3_bucket.main[\"telemetry\"]",
+      "reason": "Checkov plan loses for_each associations to standalone bucket controls. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV2_AWS_61",
+      "resource": "module.baseline.aws_s3_bucket.main[\"uploads\"]",
+      "reason": "Checkov plan loses for_each associations to standalone bucket controls. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV2_AWS_48",
+      "resource": "module.baseline.module.regional[\"us-west-2\"].aws_config_configuration_recorder.main",
+      "reason": "Global IAM recording is enabled only in the home region, not duplicated regionally. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV_AWS_144",
+      "resource": "module.baseline.aws_s3_bucket.main[\"access\"]",
+      "reason": "Cross-region S3 replication is outside the declared storage architecture; regional detection is not replication. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV_AWS_144",
+      "resource": "module.baseline.aws_s3_bucket.main[\"alb\"]",
+      "reason": "Cross-region S3 replication is outside the declared storage architecture; regional detection is not replication. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV_AWS_144",
+      "resource": "module.baseline.aws_s3_bucket.main[\"audit\"]",
+      "reason": "Cross-region S3 replication is outside the declared storage architecture; regional detection is not replication. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV_AWS_144",
+      "resource": "module.baseline.aws_s3_bucket.main[\"cdn\"]",
+      "reason": "Cross-region S3 replication is outside the declared storage architecture; regional detection is not replication. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV_AWS_144",
+      "resource": "module.baseline.aws_s3_bucket.main[\"telemetry\"]",
+      "reason": "Cross-region S3 replication is outside the declared storage architecture; regional detection is not replication. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV_AWS_144",
+      "resource": "module.baseline.aws_s3_bucket.main[\"uploads\"]",
+      "reason": "Cross-region S3 replication is outside the declared storage architecture; regional detection is not replication. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV_AWS_18",
+      "resource": "module.baseline.aws_s3_bucket.main[\"access\"]",
+      "reason": "Access is the terminal S3 logging sink; logging it into itself or another cyclic sink is prohibited. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV2_AWS_76",
+      "resource": "module.baseline.aws_lb.public",
+      "reason": "Plan graph cannot link the new ALB through a child-module WAF ARN. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV2_AWS_45",
+      "resource": "module.baseline.module.regional[\"us-east-1\"].aws_config_configuration_recorder_status.main",
+      "reason": "Plan graph cannot link the new regional recorder ID to its enabled status. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV2_AWS_45",
+      "resource": "module.baseline.module.regional[\"us-west-2\"].aws_config_configuration_recorder_status.main",
+      "reason": "Plan graph cannot link the new regional recorder ID to its enabled status. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV_AWS_378",
+      "resource": "module.baseline.aws_lb_target_group.api",
+      "reason": "HTTP only inside private app subnets on port 8000 from ALB SG; viewer and origin connections require TLS. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV2_AWS_6",
+      "resource": "module.baseline.aws_s3_bucket.main[\"access\"]",
+      "reason": "Checkov plan loses for_each associations to standalone bucket controls. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV2_AWS_6",
+      "resource": "module.baseline.aws_s3_bucket.main[\"access\"]",
+      "reason": "Checkov plan loses for_each associations to standalone bucket controls. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV2_AWS_6",
+      "resource": "module.baseline.aws_s3_bucket.main[\"access\"]",
+      "reason": "Checkov plan loses for_each associations to standalone bucket controls. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV2_AWS_6",
+      "resource": "module.baseline.aws_s3_bucket.main[\"alb\"]",
+      "reason": "Checkov plan loses for_each associations to standalone bucket controls. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV2_AWS_6",
+      "resource": "module.baseline.aws_s3_bucket.main[\"alb\"]",
+      "reason": "Checkov plan loses for_each associations to standalone bucket controls. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV2_AWS_6",
+      "resource": "module.baseline.aws_s3_bucket.main[\"alb\"]",
+      "reason": "Checkov plan loses for_each associations to standalone bucket controls. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV2_AWS_6",
+      "resource": "module.baseline.aws_s3_bucket.main[\"audit\"]",
+      "reason": "Checkov plan loses for_each associations to standalone bucket controls. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV2_AWS_6",
+      "resource": "module.baseline.aws_s3_bucket.main[\"audit\"]",
+      "reason": "Checkov plan loses for_each associations to standalone bucket controls. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV2_AWS_6",
+      "resource": "module.baseline.aws_s3_bucket.main[\"audit\"]",
+      "reason": "Checkov plan loses for_each associations to standalone bucket controls. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV2_AWS_6",
+      "resource": "module.baseline.aws_s3_bucket.main[\"cdn\"]",
+      "reason": "Checkov plan loses for_each associations to standalone bucket controls. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV2_AWS_6",
+      "resource": "module.baseline.aws_s3_bucket.main[\"cdn\"]",
+      "reason": "Checkov plan loses for_each associations to standalone bucket controls. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV2_AWS_6",
+      "resource": "module.baseline.aws_s3_bucket.main[\"cdn\"]",
+      "reason": "Checkov plan loses for_each associations to standalone bucket controls. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV2_AWS_6",
+      "resource": "module.baseline.aws_s3_bucket.main[\"telemetry\"]",
+      "reason": "Checkov plan loses for_each associations to standalone bucket controls. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV2_AWS_6",
+      "resource": "module.baseline.aws_s3_bucket.main[\"telemetry\"]",
+      "reason": "Checkov plan loses for_each associations to standalone bucket controls. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV2_AWS_6",
+      "resource": "module.baseline.aws_s3_bucket.main[\"telemetry\"]",
+      "reason": "Checkov plan loses for_each associations to standalone bucket controls. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV2_AWS_6",
+      "resource": "module.baseline.aws_s3_bucket.main[\"uploads\"]",
+      "reason": "Checkov plan loses for_each associations to standalone bucket controls. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV2_AWS_6",
+      "resource": "module.baseline.aws_s3_bucket.main[\"uploads\"]",
+      "reason": "Checkov plan loses for_each associations to standalone bucket controls. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV2_AWS_6",
+      "resource": "module.baseline.aws_s3_bucket.main[\"uploads\"]",
+      "reason": "Checkov plan loses for_each associations to standalone bucket controls. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV_AWS_21",
+      "resource": "module.baseline.aws_s3_bucket.main[\"access\"]",
+      "reason": "Checkov plan loses for_each associations to standalone bucket controls. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV_AWS_21",
+      "resource": "module.baseline.aws_s3_bucket.main[\"alb\"]",
+      "reason": "Checkov plan loses for_each associations to standalone bucket controls. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV_AWS_21",
+      "resource": "module.baseline.aws_s3_bucket.main[\"audit\"]",
+      "reason": "Checkov plan loses for_each associations to standalone bucket controls. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV_AWS_21",
+      "resource": "module.baseline.aws_s3_bucket.main[\"cdn\"]",
+      "reason": "Checkov plan loses for_each associations to standalone bucket controls. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV_AWS_21",
+      "resource": "module.baseline.aws_s3_bucket.main[\"telemetry\"]",
+      "reason": "Checkov plan loses for_each associations to standalone bucket controls. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV_AWS_21",
+      "resource": "module.baseline.aws_s3_bucket.main[\"uploads\"]",
+      "reason": "Checkov plan loses for_each associations to standalone bucket controls. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV_AWS_145",
+      "resource": "module.baseline.aws_s3_bucket.main[\"access\"]",
+      "reason": "SSE-KMS on audit telemetry uploads cdn; ALB and S3 access-log sinks require SSE-S3. Checkov cannot resolve the per-instance encryption graph. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV_AWS_145",
+      "resource": "module.baseline.aws_s3_bucket.main[\"alb\"]",
+      "reason": "SSE-KMS on audit telemetry uploads cdn; ALB and S3 access-log sinks require SSE-S3. Checkov cannot resolve the per-instance encryption graph. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV_AWS_145",
+      "resource": "module.baseline.aws_s3_bucket.main[\"audit\"]",
+      "reason": "SSE-KMS on audit telemetry uploads cdn; ALB and S3 access-log sinks require SSE-S3. Checkov cannot resolve the per-instance encryption graph. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV_AWS_145",
+      "resource": "module.baseline.aws_s3_bucket.main[\"cdn\"]",
+      "reason": "SSE-KMS on audit telemetry uploads cdn; ALB and S3 access-log sinks require SSE-S3. Checkov cannot resolve the per-instance encryption graph. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV_AWS_145",
+      "resource": "module.baseline.aws_s3_bucket.main[\"telemetry\"]",
+      "reason": "SSE-KMS on audit telemetry uploads cdn; ALB and S3 access-log sinks require SSE-S3. Checkov cannot resolve the per-instance encryption graph. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV_AWS_145",
+      "resource": "module.baseline.aws_s3_bucket.main[\"uploads\"]",
+      "reason": "SSE-KMS on audit telemetry uploads cdn; ALB and S3 access-log sinks require SSE-S3. Checkov cannot resolve the per-instance encryption graph. See infra/checks/exceptions.json."
+    }
+  ],
+  "parsing_errors": 0,
+  "exit_code": 0
+}
