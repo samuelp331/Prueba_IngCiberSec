@@ -1,0 +1,56 @@
+name: FleetSec infrastructure validation
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      AWS_EC2_METADATA_DISABLED: "true"
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12.12"
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
+        with:
+          terraform_version: "1.13.5"
+          terraform_wrapper: false
+      - name: Install isolated scanners and build real rotation package
+        run: |
+          python -m venv .iac-tools/checkov
+          .iac-tools/checkov/bin/python -m pip install -r infra/checkov-requirements.txt -r infra/rotation-requirements.txt
+          python infra/build_rotation.py
+      - name: Validate, plan, scan and test without AWS credentials
+        run: |
+          export PATH="$PWD/.iac-tools/checkov/bin:$PATH"
+          python infra/evaluate.py
+      - name: Publish sanitized evidence only
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: fleetsec-iac-evidence-${{ github.run_id }}
+          path: |
+            reports/iac/commands.json
+            reports/iac/versions.json
+            reports/iac/validate.json
+            reports/iac/plan.json
+            reports/iac/checkov-code.json
+            reports/iac/checkov-plan.json
+            reports/iac/controls.json
+            reports/iac/tests.json
+            reports/iac/rotation-build.json
+            reports/iac/source.json
+            reports/iac/result.json
+          retention-days: 14
+          if-no-files-found: warn
