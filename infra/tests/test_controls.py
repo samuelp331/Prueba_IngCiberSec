@@ -80,6 +80,14 @@ class BaselineTests(unittest.TestCase):
             v["policy"] = json.dumps(p)
         self.mutated("aws_kms_key", mutate, "KMS_PRINCIPAL")
 
+    def test_negative_kms_alias_management_lockout(self):
+        def mutate(v):
+            p = json.loads(v["policy"])
+            for statement in p["Statement"]:
+                statement["Action"] = [action for action in statement["Action"] if action != "kms:CreateAlias"]
+            v["policy"] = json.dumps(p)
+        self.mutated("aws_kms_key", mutate, "KMS_ALIAS_ADMIN", lambda r: ".aws_kms_key.service[" in r["address"])
+
     def test_negative_identity_permission_expansion(self):
         for action in ["ecr:*", "iam:CreateUser", "*"]:
             policies = copy.deepcopy(self.policies)

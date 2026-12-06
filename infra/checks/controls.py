@@ -125,6 +125,8 @@ def evaluate(plan, policies=None):
             require(principal != "*" and "*" not in str(principal.get("AWS", "")), "KMS_PRINCIPAL", a)
             require(not any("*" in action for action in s.get("Action", [])), "KMS_ACTION", a)
         require(any("kms:PutKeyPolicy" in s.get("Action", []) and s.get("Principal", {}).get("AWS") for s in statements), "KMS_ADMIN_RECOVERY", a)
+        if ".aws_kms_key.service[" in a:
+            require(any({"kms:CreateAlias", "kms:UpdateAlias", "kms:DeleteAlias"}.issubset(s.get("Action", [])) and s.get("Principal", {}).get("AWS") for s in statements), "KMS_ALIAS_ADMIN", a)
     for a, v in selected("aws_s3_bucket_object_lock_configuration"):
         retention = v["rule"][0]["default_retention"][0]
         require(retention["mode"] == "COMPLIANCE" and retention.get("days") == 365, "AUDIT_RETENTION", a)
