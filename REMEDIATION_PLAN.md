@@ -24,23 +24,23 @@ El código ya auditado se versiona en commits lógicos antes de modificarlo.
 
 | ID | Requisito | Cambio | Archivos | Verificación | Commit |
 |---|---|---|---|---|---|
-| [ ] R01 | G1 | Ignorar la caché local de escáneres | `.gitignore` | `git status` | `chore(git): ignore local security scanner cache` |
-| [ ] R02 | E01-0 | Dependencias de ejecución gunicorn y psycopg con hashes | `requirements*.in/txt` | SCA aprobado | `build(app): add gunicorn and psycopg runtime dependencies` |
-| [ ] R03 | E01-C6 | Contraseña de test generada en memoria | `fleetsec/test_aws_config.py` | `manage.py test` | `test(app): generate aws settings test password at runtime` |
-| [ ] R04 | E01-C6 | Fixture con forma de JWT ensamblado en ejecución | `security/test_zap_issues.py` | unittest | `test(dast): assemble jwt-shaped redaction fixture at runtime` |
-| [ ] R05 | E01-C2 | Imagen no-root fijada por digest, con bundle CA de RDS | `Dockerfile`, `.dockerignore`, `config/rds-ca.pem` | `docker build` | `build(container): add digest-pinned non-root application image` |
-| [ ] R06 | E01-C2 | Política que rechaza FROM sin tag más digest, o con `latest` | `security/container_policy.py`, test | unittest y policy | `feat(container): reject unpinned or latest dockerfile base images` |
-| [ ] R07 | E01-A5 | Validación de CycloneDX contra el esquema oficial | `security/sbom.py`, `security/schemas/` | unittest | `feat(sbom): validate cyclonedx sbom against official schema` |
-| [ ] R08 | E01-A1/A2/A4 | Semgrep y Trivy fijados, con gates fail-closed | `security/gate.py`, `ci_scan.py`, `probe_sast.py`, `tools.json`, `test_gate.py` | `ci_scan.py sast/sca` | `feat(sast): run pinned semgrep and trivy behind fail-closed gates` |
-| [ ] R09 | E01-C1 | Build más Trivy image con gate CRITICAL | `security/container_scan.py`, `test_supply_chain.py` | `container_scan.py` | `feat(container): scan built image with trivy critical gate` |
-| [ ] R10 | E01-C5/C6 | Gitleaks fijado con reglas AWS, JWT y BD | `security/gitleaks.toml`, `secrets_scan.py`, `secret-exceptions.json`, `probe_secrets.py` | probe | `feat(secrets-scan): detect aws keys, jwt and database passwords` |
-| [ ] R11 | E01-C4 | Hook pre-commit versionado | `.githooks/pre-commit`, `install_hooks.py`, `probe_hook.py` | `probe_hook.py` | `feat(secrets-scan): add versioned pre-commit hook for staged secrets` |
-| [ ] R12 | E01-B3 | Staging que arranca la imagen escaneada | `security/staging_container.py`, `staging_runner.py`, `zap_runner.py` | unittest | `feat(dast): run staging from the scanned application image` |
-| [ ] R13 | E01-C3 | Check Checkov propio para 22/3389 abiertos | `infra/checks/checkov/`, `infra/probe_checkov.py`, `infra/evaluate.py`, tests | evaluator | `feat(iac): block public ssh and rdp with custom checkov check` |
-| [ ] R14 | E01-D1 | Gate confiable con 2 owners, Issue CRITICAL y registro auditable | `security/review_gate.py`, `github_api.py`, `break_glass_request.py`, `branch_protection.py`, `review-policy.json`, `.github/CODEOWNERS`, test | unittest | `feat(break-glass): add two-owner trusted review gate` |
-| [ ] R15 | E01-0 | Workflow con jobs paralelos, IaC reutilizable y revisión confiable | `.github/workflows/*.yaml`, `security/ci_environment.py`, `security/test_zap_workflow.py` | YAML y unittest | `ci(pipeline): run parallel security jobs and trusted review` |
-| [ ] R16 | Docs | Documentación existente de API, operación y staging | `docs/API.md`, `docs/SECURITY-OPERATIONS.md`, `docs/STAGING.md`, `docs/DAST.md` | revisión | `docs(pipeline): add security operations, dast and api guides` |
-| [ ] R17 | E03 docs | README del módulo IaC | `infra/README.md` | revisión | `docs(iac): add security baseline readme` |
+| [x] R01 | G1 | Ignorar la caché local de escáneres | `.gitignore` | `git status` | `chore(git): ignore local security scanner cache` |
+| [x] R02 | E01-0 | Dependencias de ejecución gunicorn y psycopg con hashes | `requirements*.in/txt` | SCA aprobado | `build(app): add gunicorn and psycopg runtime dependencies` |
+| [x] R03 | E01-C6 | Contraseña de test generada en memoria | `fleetsec/test_aws_config.py` | `manage.py test` | `test(app): generate aws settings test password at runtime` |
+| [x] R04 | E01-C6 | Fixture con forma de JWT ensamblado en ejecución | `security/test_zap_issues.py` | unittest | `test(dast): assemble jwt-shaped redaction fixture at runtime` |
+| [x] R05 | E01-C2 | Imagen no-root fijada por digest, con bundle CA de RDS | `Dockerfile`, `.dockerignore`, `config/rds-ca.pem` | `docker build` | `build(container): add digest-pinned non-root application image` |
+| [x] R06 | E01-C2 | Política que rechaza FROM sin tag más digest, o con `latest` | `security/container_policy.py`, test | unittest y policy | `feat(container): reject unpinned or latest dockerfile base images` |
+| [x] R07 | E01-A5 | Validación de CycloneDX contra el esquema oficial | `security/sbom.py`, `security/schemas/` | unittest | `feat(sbom): validate cyclonedx sbom against official schema` |
+| [x] R08 | E01-A1/A2/A4 | Semgrep y Trivy fijados, con gates fail-closed | `security/gate.py`, `ci_scan.py`, `probe_sast.py`, `tools.json`, `test_gate.py` | `ci_scan.py sast/sca` | `feat(sast): run pinned semgrep and trivy behind fail-closed gates` |
+| [x] R09 | E01-C1 | Build más Trivy image con gate CRITICAL | `security/container_scan.py`, `test_supply_chain.py` | `container_scan.py` | `feat(container): scan built image with trivy critical gate` |
+| [x] R10 | E01-C5/C6 | Gitleaks fijado con reglas AWS, JWT y BD | `security/gitleaks.toml`, `secrets_scan.py`, `secret-exceptions.json`, `probe_secrets.py` | probe | `feat(secrets-scan): detect aws keys, jwt and database passwords` |
+| [x] R11 | E01-C4 | Hook pre-commit versionado | `.githooks/pre-commit`, `install_hooks.py`, `probe_hook.py` | `probe_hook.py` | `feat(secrets-scan): add versioned pre-commit hook for staged secrets` |
+| [x] R12 | E01-B3 | Staging que arranca la imagen escaneada | `security/staging_container.py`, `staging_runner.py`, `zap_runner.py` | unittest | `feat(dast): run staging from the scanned application image` |
+| [x] R13 | E01-C3 | Check Checkov propio para 22/3389 abiertos | `infra/checks/checkov/`, `infra/probe_checkov.py`, `infra/evaluate.py`, tests | evaluator | `feat(iac): block public ssh and rdp with custom checkov check` |
+| [x] R14 | E01-D1 | Gate confiable con 2 owners, Issue CRITICAL y registro auditable | `security/review_gate.py`, `github_api.py`, `break_glass_request.py`, `branch_protection.py`, `review-policy.json`, `.github/CODEOWNERS`, test | unittest | `feat(break-glass): add two-owner trusted review gate` |
+| [x] R15 | E01-0 | Workflow con jobs paralelos, IaC reutilizable y revisión confiable | `.github/workflows/*.yaml`, `security/ci_environment.py`, `security/test_zap_workflow.py` | YAML y unittest | `ci(pipeline): run parallel security jobs and trusted review` |
+| [x] R16 | Docs | Documentación existente de API, operación y staging | `docs/API.md`, `docs/SECURITY-OPERATIONS.md`, `docs/STAGING.md`, `docs/DAST.md` | revisión | `docs(pipeline): add security operations, dast and api guides` |
+| [x] R17 | E03 docs | README del módulo IaC | `infra/README.md` | revisión | `docs(iac): add security baseline readme` |
 
 ## B. Terraform (E03)
 
