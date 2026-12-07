@@ -3,6 +3,14 @@ title = "FleetSec: credenciales AWS, JWT y bases de datos"
 [extend]
 useDefault = true
 
+# Supresion S-GL-01. Razon: el esquema SPDX oficial (lista publica de licencias) contiene
+# "HIDAPI", "Hippocratic-2.1", que generic-api-key confunde con una clave. Alcance: solo ese
+# archivo vendorizado, sin cambios locales. Fecha: 2026-12-07. Responsable: samuelp331.
+# Registro central: docs/SUPPRESSIONS.md.
+[[allowlists]]
+description = "S-GL-01 vendored official SPDX license schema"
+paths = ['''(^|/)security/schemas/spdx\.schema\.json$''']
+
 [[rules]]
 id = "fleetsec-aws-access-key"
 description = "AWS access key identifier"
