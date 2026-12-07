@@ -5,3 +5,4 @@ __pycache__/
 app.db
 evidence/*.log
 .env
+report/vapt_report.html
