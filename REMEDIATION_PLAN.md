@@ -83,9 +83,9 @@ Commits adicionales surgidos al verificar: `ci(break-glass): fail when the trust
 
 | ID | Requisito | Cambio | Commit |
 |---|---|---|---|
-| [ ] R60 | E03-0.4 (G2) | Regenerar `infra/evidence/latest` con salidas reales | `test(iac): refresh evaluator evidence after remediation` |
-| [ ] R61 | Evidencia | `docs/evidence/*.txt` con salidas reales de validate, plan, checkov, semgrep y gitleaks | `docs(evidence): add tool outputs` |
-| [ ] R62 | Auditoría | Reauditar todos los requisitos | `docs(audit): update audit report after remediation` |
+| [x] R60 | E03-0.4 (G2) | Regenerar `infra/evidence/latest` con salidas reales | `test(iac): refresh evaluator evidence after remediation` |
+| [x] R61 | Evidencia | `docs/evidence/*.txt` con salidas reales de validate, plan, checkov, semgrep y gitleaks | `docs(evidence): add tool outputs` |
+| [x] R62 | Auditoría | Reauditar todos los requisitos | `docs(audit): update audit report after remediation` |
 
 ## F. Acciones externas (no las puede hacer este repositorio por sí solo)
 
