@@ -95,11 +95,15 @@ def execute(commit, *, existing_image=None):
         critical = image_gate(report, config_id)
         findings = [{'id': f['VulnerabilityID'], 'package': f['PkgName'], 'severity': f['Severity']}
                     for row in report['Results'] for f in row.get('Vulnerabilities', [])]
-        subprocess.run([*prefix, '--format', 'cyclonedx', '--output', '/work/image-sbom.cdx.json'],
-                       check=True, capture_output=True, timeout=120)
         sbom = output / 'image-sbom.cdx.json'
-        sbom.write_bytes((private / 'image-sbom.cdx.json').read_bytes())
-        attest(sbom, commit, image_id=image_id)
+        for stale in (sbom, sbom.with_suffix('.provenance.json')):
+            stale.unlink(missing_ok=True)
+        if not critical:
+            # The image SBOM describes only an image that passed the CRITICAL gate.
+            subprocess.run([*prefix, '--format', 'cyclonedx', '--output', '/work/image-sbom.cdx.json'],
+                           check=True, capture_output=True, timeout=120)
+            sbom.write_bytes((private / 'image-sbom.cdx.json').read_bytes())
+            attest(sbom, commit, image_id=image_id)
     proof = {'commit': commit, 'image_id': image_id, 'image_config_digest': config_id, 'bases': bases, 'tool': tool,
              'complete': True, 'passed': not critical, 'critical': critical, 'findings': findings,
              'unrated': sum(f['severity'] == 'UNKNOWN' for f in findings),

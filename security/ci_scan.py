@@ -79,13 +79,16 @@ def scan(kind):
                     'Packages': [{k: p[k] for k in ('Name', 'Version')} for p in row['Packages']],
                     'Vulnerabilities': [{k: v[k] for k in ('PkgName', 'InstalledVersion', 'VulnerabilityID', 'CVSS')}
                                         for v in row.get('Vulnerabilities', [])]})
-            # The runtime SBOM is also produced on a policy rejection, never on a tool error.
-            sbom_command = ['docker', 'run', '--rm', '-v', str(private) + ':/out', image,
-                            'fs', '--format', 'cyclonedx', '--output', '/out/sbom.cdx.json', '/out/runtime']
-            subprocess.run(sbom_command, check=True, capture_output=True, timeout=120)
+            # The runtime SBOM is produced only for a build that passed the SCA gate.
             path = output / 'sbom.cdx.json'
-            shutil.copyfile(private / 'sbom.cdx.json', path)
-            attest(path, os.environ.get('SOURCE_SHA') or os.environ['GITHUB_SHA'])
+            for stale in (path, path.with_suffix('.provenance.json')):
+                stale.unlink(missing_ok=True)
+            if code == 0:
+                sbom_command = ['docker', 'run', '--rm', '-v', str(private) + ':/out', image,
+                                'fs', '--format', 'cyclonedx', '--output', '/out/sbom.cdx.json', '/out/runtime']
+                subprocess.run(sbom_command, check=True, capture_output=True, timeout=120)
+                shutil.copyfile(private / 'sbom.cdx.json', path)
+                attest(path, os.environ.get('SOURCE_SHA') or os.environ['GITHUB_SHA'])
         (output / f'{kind}.json').write_text(json.dumps(safe, indent=2) + '\n', encoding='utf-8')
         return code
 
