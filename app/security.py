@@ -25,7 +25,7 @@ JWT_ALG = "HS256"
 
 def make_token(user) -> str:
     payload = {
-        "sub": user["id"],
+        "sub": str(user["id"]),
         "username": user["username"],
         "role": user["role"],
         "iat": int(time.time()),
