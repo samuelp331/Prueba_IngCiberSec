@@ -73,11 +73,11 @@ Commits adicionales surgidos al verificar: `ci(break-glass): fail when the trust
 
 | ID | Requisito | Cambio | Archivos | Commit |
 |---|---|---|---|---|
-| [ ] R50 | E01-A2 | Registro central de supresiones con razón, fecha y responsable | `docs/SUPPRESSIONS.md` | `docs(suppressions): add central suppression register` |
-| [ ] R51 | E03-B tabla | CIS 5.4 corregido a 5.3; filas nuevas (clave root, CMK, WAF COUNT, malware EBS) | `infra/README.md` | `docs(iac): update compliance matrix and waf decisions` |
-| [ ] R52 | Docs | DAST y entorno alineados con el workflow actual | `docs/DAST.md`, `docs/GITHUB_ENVIRONMENT.md` | `docs(dast): align dast guide with current workflow` |
-| [ ] R53 | E01-D2/D3 | Optimizaciones (caché, paralelismo, incremental) y presupuesto | `docs/SECURITY-OPERATIONS.md` | `docs(pipeline): document pipeline optimizations and budget` |
-| [ ] R54 | E01-0 | README raíz vigente, que deja de estar ignorado | `.gitignore`, `README.md` | `docs(readme): add project overview and security pipeline guide` |
+| [x] R50 | E01-A2 | Registro central de supresiones con razón, fecha y responsable | `docs/SUPPRESSIONS.md` | `docs(suppressions): add central suppression register` |
+| [x] R51 | E03-B tabla | CIS 5.4 corregido a 5.3; filas nuevas (clave root, CMK, WAF COUNT, malware EBS) | `infra/README.md` | `docs(iac): update compliance matrix and waf decisions` |
+| [x] R52 | Docs | DAST y entorno alineados con el workflow actual | `docs/DAST.md`, `docs/GITHUB_ENVIRONMENT.md` | `docs(dast): align dast guide with current workflow` |
+| [x] R53 | E01-D2/D3 | Optimizaciones (caché, paralelismo, incremental) y presupuesto | `docs/SECURITY-OPERATIONS.md` | `docs(pipeline): document pipeline optimizations and budget` |
+| [x] R54 | E01-0 | README raíz vigente, que deja de estar ignorado | `.gitignore`, `README.md` | `docs(readme): add project overview and security pipeline guide` |
 
 ## E. Evidencias y cierre
 
