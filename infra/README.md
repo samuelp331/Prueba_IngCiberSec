@@ -45,11 +45,11 @@ con `enabled_regions`; ambas son un inventario ficticio en el ejemplo. No se afi
 cobertura de todas las regiones de una cuenta desconocida.
 
 El proveedor AWS 6 permite `region` en recursos regionales. El submódulo `regional`
-se instancia por cada región declarada: detector GuardDuty, S3 Protection, SNS,
+se instancia por cada región declarada: detector GuardDuty, S3 Protection, Malware Protection EBS, SNS,
 Config y Security Hub. Los roles de entrega tienen nombres distintos por región
 porque cada uno corresponde a una regla diferente. Política de contraseñas, S3
 Block Public Access de cuenta y service-linked role de Config se crean una vez.
-Config registra IAM global solo en la región principal; sus dos reglas de IAM
+Config registra IAM global solo en la región principal; sus tres reglas de IAM
 tampoco se duplican. La Web ACL `CLOUDFRONT` usa el alias `aws.edge` en `us-east-1`.
 Los proveedores se configuran exclusivamente en la raíz del ejemplo.
 
@@ -285,7 +285,10 @@ Fuentes: [rotación RDS administrada](https://docs.aws.amazon.com/AmazonRDS/late
 
 Ambas Web ACL están asociadas: regional→ALB y global→distribución. SQLi,
 KnownBadInputs y CommonRuleSet conservan su acción BLOCK mediante `override_action
-none`. **No hay ningún override COUNT** ni desactivación de grupos. Las reglas
+none`. No hay desactivación de grupos. **Existe un único override COUNT**, a nivel de
+regla individual: `SizeRestrictions_BODY` de CommonRuleSet (W-COUNT-01, ver
+[`docs/SUPPRESSIONS.md`](../docs/SUPPRESSIONS.md)). SQLi y KnownBadInputs no tienen
+ningún override. Las reglas
 administradas siguen su versión predeterminada AWS; revisar cambios del proveedor
 de reglas y tráfico legítimo antes de promover una actualización.
 
@@ -298,7 +301,7 @@ Decisiones propias para cada regla de CommonRuleSet, según su
 | UserAgent_BadBots_HEADER | BLOCK | Los escáneres autorizados usan un entorno y ventana controlados. |
 | SizeRestrictions_QUERYSTRING | BLOCK | Limitar consultas desproporcionadas. |
 | SizeRestrictions_Cookie_HEADER | BLOCK | Cookies acotadas; API usa JWT. |
-| SizeRestrictions_BODY | BLOCK | API JSON acotada; cuerpos mayores de 8 KiB requieren revisión funcional. |
+| SizeRestrictions_BODY | **COUNT** (W-COUNT-01) | `descripcion` admite 5000 caracteres y un JSON válido de incidente con acciones puede superar 8 KB; la API valida longitudes tras autenticar. |
 | SizeRestrictions_URIPATH | BLOCK | Rutas API cortas. |
 | EC2MetaDataSSRF_BODY | BLOCK | Ningún cuerpo debe solicitar metadatos. |
 | EC2MetaDataSSRF_COOKIE | BLOCK | Cookies no son destinos de red. |
@@ -317,9 +320,11 @@ Decisiones propias para cada regla de CommonRuleSet, según su
 | CrossSiteScripting_BODY | BLOCK | No admitir scripts como contenido activo. |
 | CrossSiteScripting_URIPATH | BLOCK | Las rutas no contienen código ejecutable. |
 
-Cualquier futura excepción COUNT debe identificar **regla individual**, muestra
-reproducible saneada, impacto, responsable, fecha de expiración y revisión; no
-existe ninguna aprobada en este entregable.
+Toda excepción COUNT debe identificar **regla individual**, motivo, control
+compensatorio, responsable, fecha y revisión, inline en `waf-acl/main.tf` y en
+`docs/SUPPRESSIONS.md`. El control `WAF_COUNT_ALLOWLIST` de `infra/checks/controls.py`
+falla si aparece cualquier override distinto de los aprobados, si se cambia la acción
+del grupo o si SQLi/KnownBadInputs reciben overrides (test de mutación).
 
 Autenticación: 1.000 solicitudes por IP en ventana de 300 segundos para
 `/api/token/` y `/api/token/refresh/`, incluyendo sus variantes de barra final y
@@ -348,7 +353,8 @@ comparten cuota; geografía no prueba residencia, identidad ni legitimidad.
 
 Config habilita recorder, canal y estado. Identificadores oficiales:
 `CLOUD_TRAIL_ENABLED`, `ENCRYPTED_VOLUMES`, `GUARDDUTY_ENABLED_CENTRALIZED`,
-`S3_BUCKET_PUBLIC_READ_PROHIBITED`, `IAM_PASSWORD_POLICY`, `ROOT_ACCOUNT_MFA_ENABLED`.
+`S3_BUCKET_PUBLIC_READ_PROHIBITED`, `IAM_PASSWORD_POLICY`, `ROOT_ACCOUNT_MFA_ENABLED`,
+`IAM_ROOT_ACCESS_KEY_CHECK`.
 Las reglas IAM se evalúan en la región principal. `IAM_PASSWORD_POLICY` recibe
 14/90/24 y booleanos en minúscula. Las demás usan parámetros opcionales omitidos.
 Son **detección**, no remediación. `ENCRYPTED_VOLUMES` queda instalado como guardrail;
@@ -359,7 +365,8 @@ Referencias: [CloudTrail](https://docs.aws.amazon.com/config/latest/developergui
 [GuardDuty centralizado](https://docs.aws.amazon.com/config/latest/developerguide/guardduty-enabled-centralized.html),
 [S3 público](https://docs.aws.amazon.com/config/latest/developerguide/s3-bucket-public-read-prohibited.html),
 [contraseñas](https://docs.aws.amazon.com/config/latest/developerguide/iam-password-policy.html),
-[MFA root](https://docs.aws.amazon.com/config/latest/developerguide/root-account-mfa-enabled.html).
+[MFA root](https://docs.aws.amazon.com/config/latest/developerguide/root-account-mfa-enabled.html),
+[claves root](https://docs.aws.amazon.com/config/latest/developerguide/iam-root-access-key-check.html).
 
 `CentralMonitoringAccount` es opcional y **no se suministra**: el alcance es una
 cuenta independiente; el nombre de la regla no crea una organización ni centraliza
@@ -372,8 +379,10 @@ S3 Protection analiza eventos de acceso, **no es un antivirus de objetos**. Malw
 Protection for S3 protege todos los objetos del bucket `uploads`, con rol propio y
 etiquetado de resultados; no escanea auditoría ni logs. FleetSec actual no implementa
 carga/lectura de archivos desde ese bucket: la integración y cuarentena antes de
-consumo quedan pendientes. Escaneo EBS de contenedores no aplica a estas tareas
-Fargate sin volúmenes EC2 gestionados por el cliente. HIGH/CRITICAL se encaminan con
+consumo quedan pendientes. Malware Protection EBS (`EBS_MALWARE_PROTECTION`) está
+habilitado en el detector de cada región como guardrail: las tareas Fargate actuales no
+tienen volúmenes EC2 gestionados por el cliente, pero cualquier instancia futura queda
+cubierta por escaneo iniciado por GuardDuty. HIGH/CRITICAL se encaminan con
 severidad 7–10 a SNS. Confirmar la suscripción de correo y simular findings reales.
 [Mecanismo antimalware](https://docs.aws.amazon.com/guardduty/latest/ug/how-malware-protection-for-s3-gdu-works.html).
 
@@ -423,6 +432,7 @@ internacionales necesitan evaluación jurídica separada. No se declara cumplimi
 | Contraseña 14 / reutilización 24 | IAM password policy | 1.8, 1.9 | A.5.17, A.8.5 | Art. 4 g | IAM_PASSWORD + mutaciones | PASS | Estático; no inspección de usuarios |
 | Caducidad 90 días | IAM password policy | Sin equivalencia directa | A.5.17 | Art. 4 g | IAM_PASSWORD | PASS | Criterio del enunciado |
 | Sin permisos administrativos globales de aplicación | Roles y policies | 1.16 | A.5.15, A.8.2 | Art. 4 g/h | IAM_LEAST_PRIVILEGE | PASS | Excepciones ENI/ECR explícitas; IAM efectivo pendiente |
+| Detección de claves root activas | Regla Config `IAM_ROOT_ACCESS_KEY_CHECK` | 1.4 | A.8.2 | Art. 4 g | CONFIG_RULES + mutación | PASS | Detección modelada, región principal |
 | Ausencia de claves root activas | Cuenta IAM | 1.4 | A.8.2 | Art. 4 g | Sin credential report | FAIL | No hay cuenta AWS |
 | MFA root operativo | Cuenta IAM / Config | 1.5 | A.8.5 | Art. 4 g | Regla modelada; MFA no observado | FAIL | No se confunde detección con habilitación |
 | Rotación anual CMK | KMS | 3.8 | A.8.24 | Art. 4 g | CMK_ROTATION / CMK_USE | PASS | No prueba decrypt/grants reales |
@@ -431,15 +441,17 @@ internacionales necesitan evaluación jurídica separada. No se declara cumplimi
 | S3 sin acceso público | Cuenta / buckets | 2.1.5 | A.5.15 | Art. 4 g/h | S3_PUBLIC_BLOCK | PASS | No prueba de acceso externo real |
 | TLS S3 | Bucket policies | 2.1.2 | A.8.24 | Art. 4 g | S3_TLS + mutación | PASS | Logs contienen datos sujetos a gestión de privacidad |
 | Archivo inmutable | Object Lock audit | Sin equivalencia directa | A.8.15, A.8.13 | Art. 4 g | AUDIT_RETENTION | PASS | 365 días es decisión técnica, no plazo legal impuesto |
-| SG predeterminado cerrado | VPC default SG | 5.4 | A.8.20, A.8.22 | Art. 4 g | SG_DEFAULT_DENY / SG_OPEN | PASS | No prueba de paquetes reales |
+| SG predeterminado cerrado | VPC default SG | 5.3 | A.8.20, A.8.22 | Art. 4 g | SG_DEFAULT_DENY / SG_OPEN | PASS | No prueba de paquetes reales |
 | Flow Logs | VPC / S3 / CW | 3.9 | A.8.15 | Art. 4 g | DUAL_FLOW_LOGS | PASS | Recepción pendiente |
 | CloudTrail multi / validación / KMS | Trail | 3.1, 3.2, 3.7 | A.8.15, A.8.24 | Art. 4 g | CLOUDTRAIL / eventos / destinos | PASS | Digest y entrega aún no observados |
 | Config habilitado | Recorder / canal | 3.5 | A.8.16 | Art. 4 g | CONFIG_ENABLED / CONFIG_RULES | PASS | Detección no remediación |
 | Alarma uso root | Filtro + alarma + SNS | 4.3 | A.8.16 | Art. 4 g | Fixtures positivos/negativos | PASS | Evaluación local; evento AWS pendiente |
 | Alarma IAM / SG | Filtros + alarmas | 4.4, 4.10 | A.8.16 | Art. 4 g | Fixtures y mutaciones | PASS | No acredita todos los filtros CIS |
-| DisableKeyRotation | Filtro + alarma | Sin equivalencia directa | A.8.16, A.8.24 | Art. 4 g | Fixture KMS | PASS | No equivale al control CIS de deshabilitar/borrar CMK |
+| DisableKeyRotation | Filtro + alarma | Sin equivalencia directa | A.8.16, A.8.24 | Art. 4 g | Fixture KMS | PASS | Complementa 4.7 |
+| Deshabilitar / borrar CMK | Filtro + alarma `kms_deletion` | 4.7 | A.8.16, A.8.24 | Art. 4 g | METRIC_PATTERN + fixtures | PASS | Evaluación local; evento AWS pendiente |
 | WAF, autenticación y geografía | Dos ACL asociadas | Sin equivalencia directa | A.8.20, A.8.26 | Art. 4 g | WAF_BLOCK / AUTH_RATE / GEO_COUNTRIES | PASS | Sin prueba en el servicio AWS |
-| GuardDuty regional / S3 malware | Detectores / plan S3 | Sin equivalencia directa | A.8.7, A.8.16 | Art. 4 g | REGIONAL_COVERAGE / recursos | PASS | Inventario ficticio; malware real no probado |
+| Override COUNT justificado | CommonRuleSet `SizeRestrictions_BODY` | Sin equivalencia directa | A.8.20 | Art. 4 g | WAF_COUNT_ALLOWLIST + mutación | PASS | Excepción W-COUNT-01; revisar 2027-03-07 |
+| GuardDuty regional / S3 y EBS malware | Detectores / plan S3 / feature EBS | Sin equivalencia directa | A.8.7, A.8.16 | Art. 4 g | REGIONAL_COVERAGE / GUARDDUTY_FEATURE / recursos | PASS | Inventario ficticio; malware real no probado |
 | EBS propio cifrado | Regla Config | Sin recurso EBS propio | A.8.24 | Art. 4 g | Arquitectura Fargate | N/A | Regla instalada, no hay volumen que evaluar |
 | Score Security Hub ≥80 % | FSBP + CIS 1.4 | Estándar suscrito | No equivalencia de score | No equivalencia | Sin medición AWS | FAIL | Suscripciones modeladas no acreditan score |
 
