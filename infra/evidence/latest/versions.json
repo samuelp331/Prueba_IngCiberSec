@@ -1,0 +1,13 @@
+{
+  "terraform": {
+    "terraform_version": "1.13.5",
+    "platform": "windows_amd64",
+    "provider_selections": {},
+    "terraform_outdated": true
+  },
+  "checkov": "3.2.495",
+  "python": "3.12.12",
+  "evaluated_at_utc": "2026-12-07T06:41:55.483637+00:00",
+  "aws_credentials": "fictional provider literals only",
+  "apply_executed": false
+}

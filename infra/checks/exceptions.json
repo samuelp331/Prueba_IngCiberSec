@@ -1,0 +1,218 @@
+[
+  {
+    "file": "modules/security-baseline/ecs.tf",
+    "resource": "\"aws_cloudfront_distribution\" \"api\"",
+    "check": "CKV_AWS_305",
+    "reason": "API paths have no default index document.",
+    "compensation": "API routing acceptance",
+    "owner": "FleetSec DevSecOps",
+    "review_by": "2027-03-06"
+  },
+  {
+    "file": "modules/security-baseline/ecs.tf",
+    "resource": "\"aws_cloudfront_distribution\" \"api\"",
+    "check": "CKV_AWS_310",
+    "reason": "One Multi-AZ ALB origin; automatic CloudFront failover cannot recover API writes.",
+    "compensation": "Two-AZ ECS and RDS; disaster recovery runbook pending AWS",
+    "owner": "FleetSec DevSecOps",
+    "review_by": "2027-03-06"
+  },
+  {
+    "file": "modules/security-baseline/ecs.tf",
+    "resource": "\"aws_cloudfront_distribution\" \"api\"",
+    "check": "CKV_AWS_374",
+    "reason": "WAF enforces CO PE US and narrow geography-only exceptions; duplicate CDN geofilter would prevent those exceptions.",
+    "compensation": "GEO_COUNTRIES and GEO_NO_BYPASS mutation tests",
+    "owner": "FleetSec DevSecOps",
+    "review_by": "2027-03-06"
+  },
+  {
+    "file": "modules/security-baseline/ecs.tf",
+    "resource": "\"aws_lb_target_group\" \"api\"",
+    "check": "CKV_AWS_378",
+    "reason": "HTTP only inside private app subnets on port 8000 from ALB SG; viewer and origin connections require TLS.",
+    "compensation": "SG_OPEN and network reference tests; consider service TLS before production",
+    "owner": "FleetSec DevSecOps",
+    "review_by": "2027-03-06"
+  },
+  {
+    "file": "modules/security-baseline/secrets.tf",
+    "resource": "\"aws_lambda_function\" \"rotation\"",
+    "check": "CKV_AWS_116",
+    "reason": "Secrets Manager invokes the four steps synchronously; asynchronous DLQ is not used for these failures.",
+    "compensation": "Rotation retries are idempotent; operational rotation-failure alert acceptance",
+    "owner": "FleetSec DevSecOps",
+    "review_by": "2027-03-06"
+  },
+  {
+    "file": "modules/security-baseline/secrets.tf",
+    "resource": "\"aws_lambda_function\" \"rotation\"",
+    "check": "CKV_AWS_50",
+    "reason": "Database rotation does not export credential-bearing execution traces to X-Ray.",
+    "compensation": "CloudWatch encrypted function logs and rotation tests",
+    "owner": "FleetSec DevSecOps",
+    "review_by": "2027-03-06"
+  },
+  {
+    "file": "modules/security-baseline/secrets.tf",
+    "resource": "\"aws_lambda_function\" \"rotation\"",
+    "check": "CKV_AWS_272",
+    "reason": "No AWS Signer account for the offline artifact; package SHA256 is recorded.",
+    "compensation": "Enable signed release pipeline before production; this is a documented hardening gap",
+    "owner": "FleetSec DevSecOps",
+    "review_by": "2027-03-06"
+  },
+  {
+    "file": "modules/security-baseline/secrets.tf",
+    "resource": "\"aws_secretsmanager_secret\" \"django\"",
+    "check": "CKV2_AWS_57",
+    "reason": "Django signing-key rollover requires coordinated SECRET_KEY_FALLBACKS and JWT session policy, not database rotation.",
+    "compensation": "Manual coordinated rollover before production; DB secrets both rotate at 30 days",
+    "owner": "FleetSec DevSecOps",
+    "review_by": "2027-03-06"
+  },
+  {
+    "file": "modules/security-baseline/regional/guardduty.tf",
+    "resource": "\"aws_guardduty_detector\" \"main\"",
+    "check": "CKV2_AWS_3",
+    "reason": "Standalone account scope has no AWS Organizations administrator/member relationship.",
+    "compensation": "REGIONAL_COVERAGE and GUARDDUTY_ENABLED; centralization not claimed",
+    "owner": "FleetSec DevSecOps",
+    "review_by": "2027-03-06"
+  },
+  {
+    "file": "modules/security-baseline/regional/config.tf",
+    "resource": "\"aws_config_configuration_recorder\" \"main\"",
+    "check": "CKV2_AWS_48",
+    "reason": "Global IAM recording is enabled only in the home region, not duplicated regionally.",
+    "compensation": "All supported regional resources enabled; home-region global recording test",
+    "owner": "FleetSec DevSecOps",
+    "review_by": "2027-03-06"
+  },
+  {
+    "file": "modules/security-baseline/regional/main.tf",
+    "resource": "\"aws_sns_topic\" \"alerts\"",
+    "check": "CKV_AWS_26",
+    "reason": "Checkov plan treats a new CMK ARN as absent before apply.",
+    "compensation": "SNS key reference and annual rotation tests",
+    "owner": "FleetSec DevSecOps",
+    "review_by": "2027-03-06"
+  },
+  {
+    "file": "modules/security-baseline/s3.tf",
+    "resource": "\"aws_s3_bucket\" \"main\"",
+    "check": "CKV_AWS_144",
+    "reason": "Cross-region S3 replication is outside the declared storage architecture; regional detection is not replication.",
+    "compensation": "Versioning, 365-day COMPLIANCE audit lock, seven-day RDS backups; regional disaster test pending",
+    "owner": "FleetSec DevSecOps",
+    "review_by": "2027-03-06"
+  },
+  {
+    "file": "modules/security-baseline/s3.tf",
+    "resource": "\"aws_s3_bucket\" \"main\"",
+    "check": "CKV_AWS_19",
+    "reason": "SSE-KMS on audit telemetry uploads cdn; ALB and S3 access-log sinks require SSE-S3. Checkov cannot resolve the per-instance encryption graph.",
+    "compensation": "S3_ENCRYPTION and CMK_USE check every planned encryption instance; only alb/access are exempt",
+    "owner": "FleetSec DevSecOps",
+    "review_by": "2027-03-06"
+  },
+  {
+    "file": "modules/security-baseline/s3.tf",
+    "resource": "\"aws_s3_bucket\" \"main\"",
+    "check": "CKV_AWS_145",
+    "reason": "SSE-KMS on audit telemetry uploads cdn; ALB and S3 access-log sinks require SSE-S3. Checkov cannot resolve the per-instance encryption graph.",
+    "compensation": "S3_ENCRYPTION and CMK_USE check every planned encryption instance; only alb/access are exempt",
+    "owner": "FleetSec DevSecOps",
+    "review_by": "2027-03-06"
+  },
+  {
+    "file": "modules/security-baseline/s3.tf",
+    "resource": "\"aws_s3_bucket\" \"main\"",
+    "check": "CKV_AWS_21",
+    "reason": "Checkov plan loses for_each associations to standalone bucket controls.",
+    "compensation": "S3_VERSIONING S3_PUBLIC_BLOCK S3_ARCHIVE and complete attachment-set tests",
+    "owner": "FleetSec DevSecOps",
+    "review_by": "2027-03-06"
+  },
+  {
+    "file": "modules/security-baseline/s3.tf",
+    "resource": "\"aws_s3_bucket\" \"main\"",
+    "check": "CKV2_AWS_6",
+    "reason": "Checkov plan loses for_each associations to standalone bucket controls.",
+    "compensation": "S3_VERSIONING S3_PUBLIC_BLOCK S3_ARCHIVE and complete attachment-set tests",
+    "owner": "FleetSec DevSecOps",
+    "review_by": "2027-03-06"
+  },
+  {
+    "file": "modules/security-baseline/s3.tf",
+    "resource": "\"aws_s3_bucket\" \"main\"",
+    "check": "CKV2_AWS_61",
+    "reason": "Checkov plan loses for_each associations to standalone bucket controls.",
+    "compensation": "S3_VERSIONING S3_PUBLIC_BLOCK S3_ARCHIVE and complete attachment-set tests",
+    "owner": "FleetSec DevSecOps",
+    "review_by": "2027-03-06"
+  },
+  {
+    "file": "modules/security-baseline/s3.tf",
+    "resource": "\"aws_s3_bucket\" \"main\"",
+    "check": "CKV_AWS_18",
+    "reason": "Access is the terminal S3 logging sink; logging it into itself or another cyclic sink is prohibited.",
+    "compensation": "Five source buckets log to access; CloudTrail audit chain is separate",
+    "owner": "FleetSec DevSecOps",
+    "review_by": "2027-03-06"
+  },
+  {
+    "file": "modules/security-baseline/s3.tf",
+    "resource": "\"aws_s3_bucket_ownership_controls\" \"main\"",
+    "check": "CKV2_AWS_65",
+    "reason": "Only cdn permits ACLs because CloudFront legacy log delivery requires them. Other buckets enforce ownership.",
+    "compensation": "Planned ownership assertions; AWS canonical log-delivery grants are not public access",
+    "owner": "FleetSec DevSecOps",
+    "review_by": "2027-03-06"
+  },
+  {
+    "file": "modules/security-baseline/ecs.tf",
+    "resource": "\"aws_lb\" \"public\"",
+    "check": "CKV2_AWS_76",
+    "reason": "Plan graph cannot link the new ALB through a child-module WAF ARN.",
+    "compensation": "WAF_ASSOCIATION and WAF_BLOCK check the configuration references and expanded rules",
+    "owner": "FleetSec DevSecOps",
+    "review_by": "2027-03-06"
+  },
+  {
+    "file": "modules/security-baseline/ecs.tf",
+    "resource": "\"aws_cloudfront_distribution\" \"api\"",
+    "check": "CKV2_AWS_47",
+    "reason": "Plan graph cannot link the distribution through a child-module WAF ARN.",
+    "compensation": "WAF_ASSOCIATION and WAF_BLOCK check the configuration references and expanded rules",
+    "owner": "FleetSec DevSecOps",
+    "review_by": "2027-03-06"
+  },
+  {
+    "file": "modules/security-baseline/regional/config.tf",
+    "resource": "\"aws_config_configuration_recorder_status\" \"main\"",
+    "check": "CKV2_AWS_45",
+    "reason": "Plan graph cannot link the new regional recorder ID to its enabled status.",
+    "compensation": "CONFIG_ENABLED CONFIG_GLOBAL_HOME and regional coverage checks",
+    "owner": "FleetSec DevSecOps",
+    "review_by": "2027-03-06"
+  },
+  {
+    "file": "modules/security-baseline/s3.tf",
+    "resource": "\"aws_s3_bucket\" \"main\"",
+    "check": "CKV2_AWS_62",
+    "reason": "Plan graph cannot link for_each bucket notification resources.",
+    "compensation": "BUCKET_ATTACHMENTS verifies all six eventbridge notification instances",
+    "owner": "FleetSec DevSecOps",
+    "review_by": "2027-03-06"
+  },
+  {
+    "file": "modules/security-baseline/network.tf",
+    "resource": "\"aws_security_group\" \"service\"",
+    "check": "CKV2_AWS_5",
+    "reason": "Plan graph cannot link unknown SG IDs to new workload resources.",
+    "compensation": "SG_ATTACHMENTS verifies ALB ECS RDS endpoint and Lambda references",
+    "owner": "FleetSec DevSecOps",
+    "review_by": "2027-03-06"
+  }
+]

@@ -31,6 +31,17 @@ class DastAuthenticationTests(unittest.TestCase):
         self.assertEqual(token, "access-example")
         self.assertEqual(events[0], ("/api/me/", {}))
 
+    def test_refresh_token_is_returned_only_on_request(self):
+        responses = [(401, {}), (200, {"access": "access-example", "refresh": "refresh-example"}),
+                     (200, {"username": "dast-analista", "roles": ["Analista"]})]
+        with patch.dict(os.environ, {"GITHUB_ACTIONS": "false"}),                 patch("security.staging_runner.request_json", side_effect=list(responses)):
+            self.assertEqual(authenticate("http://127.0.0.1:8000", "dast-analista", "unused", include_refresh=True),
+                             ("access-example", "refresh-example"))
+        missing = [responses[0], (200, {"access": "access-example"}), responses[2]]
+        with patch.dict(os.environ, {"GITHUB_ACTIONS": "false"}),                 patch("security.staging_runner.request_json", side_effect=missing):
+            with self.assertRaises(ValueError):
+                authenticate("http://127.0.0.1:8000", "dast-analista", "unused", include_refresh=True)
+
     def test_anonymous_access_failure_stops_before_login(self):
         for status in (200, 302, 403, 500):
             with self.subTest(status=status), \

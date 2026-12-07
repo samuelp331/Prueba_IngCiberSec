@@ -2,273 +2,244 @@ name: FleetSec CI
 
 on:
   push:
-    branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, develop]
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: fleetsec-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+  PYTHONUTF8: "1"
+
 jobs:
-  quality:
-    name: FleetSec quality gate
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-
-    env:
-      SEMGREP_IMAGE: ${{ vars.SEMGREP_IMAGE }}
-      TRIVY_IMAGE: ${{ vars.TRIVY_IMAGE }}
-
+  tests:
+    name: Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
+          ref: ${{ env.SOURCE_SHA }}
           persist-credentials: false
-
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: "3.12"
-
-      - name: Validar referencias de herramientas
-        shell: bash
-        run: |
-          [[ "$SEMGREP_IMAGE" =~ ^semgrep/semgrep@sha256:[a-f0-9]{64}$ ]]
-          [[ "$TRIVY_IMAGE" =~ ^aquasec/trivy@sha256:[a-f0-9]{64}$ ]]
-
-      - name: Preparar directorios e inventarios
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - run: python -m pip install --require-hashes -r requirements-dev.txt
+      - run: python security/ci_environment.py
+      - name: Tests and OpenAPI contract
         run: |
           mkdir -p reports
-          # Trivy omite directorios raiz llamados dev, proc y sys.
-          mkdir -p .security-scan/runtime .security-scan/development
-
-          cp requirements.txt \
-            .security-scan/runtime/requirements.txt
-
-          cp requirements-dev.txt \
-            .security-scan/development/requirements.txt
-
-          echo '[]' > reports/empty-ignore-placeholder.json
-
-      - name: Instalar dependencias
-        run: |
-          python -m pip install --require-hashes \
-            -r requirements-dev.txt
-
-      - name: Generar clave temporal
-        run: |
-          python - <<'PY'
-          import os
-          import secrets
-
-          with open(os.environ["GITHUB_ENV"], "a") as output:
-              output.write(
-                  f"DJANGO_SECRET_KEY={secrets.token_urlsafe(64)}\n"
-              )
-          PY
-
-      - name: Verificar Django
-        run: |
           python manage.py check
           python manage.py makemigrations --check --dry-run
           python manage.py test
           python -m unittest discover -s security -p 'test_*.py'
-
-      - name: Validar contrato OpenAPI
-        run: |
-          python manage.py spectacular --validate --fail-on-warn \
-            --file reports/openapi.yaml
+          python manage.py spectacular --validate --fail-on-warn --file reports/openapi.yaml
           diff -u security/openapi.yaml reports/openapi.yaml
 
-      - name: Probar reglas Semgrep propias
-        run: |
-          docker run --rm \
-            --user "$(id -u):$(id -g)" \
-            -e HOME=/tmp \
-            -v "$PWD:/src" \
-            -w /src \
-            "$SEMGREP_IMAGE" \
-            semgrep --test security/semgrep \
-              --metrics=off
-
-      - name: Ejecutar SAST
-        run: |
-          docker run --rm \
-            --user "$(id -u):$(id -g)" \
-            -e HOME=/tmp \
-            -v "$PWD:/src" \
-            -w /src \
-            "$SEMGREP_IMAGE" \
-            semgrep scan \
-              --config security/semgrep/fleetsec.yaml \
-              --no-rewrite-rule-ids \
-              --disable-nosem \
-              --strict \
-              --metrics=off \
-              --json \
-              --output reports/semgrep.json \
-              config fleetsec
-
-      - name: Aplicar gate SAST
-        run: python security/gate.py sast reports/semgrep.json
-
-      - name: Ejecutar Trivy filesystem
-        run: |
-          docker run --rm \
-            --user "$(id -u):$(id -g)" \
-            -e TRIVY_CACHE_DIR=/tmp/trivy-cache \
-            -v "$PWD:/src" \
-            -w /src \
-            "$TRIVY_IMAGE" \
-            fs \
-              --scanners vuln \
-              --list-all-pkgs \
-              --ignorefile /dev/null \
-              --format json \
-              --output reports/trivy.json \
-              .security-scan
-
-      - name: Aplicar gate SCA
-        run: python security/gate.py sca reports/trivy.json
-
-      - name: Generar SBOM de produccion
-        run: |
-          docker run --rm \
-            --user "$(id -u):$(id -g)" \
-            -e TRIVY_CACHE_DIR=/tmp/trivy-cache \
-            -v "$PWD:/src" \
-            -w /src \
-            "$TRIVY_IMAGE" \
-            fs \
-              --format cyclonedx \
-              --output reports/sbom.cdx.json \
-              .security-scan/runtime
-
-      - name: Comprobar SBOM generado
-        run: |
-          python - <<'PY'
-          import json
-          from pathlib import Path
-
-          sbom = json.loads(
-              Path("reports/sbom.cdx.json").read_text()
-          )
-
-          if sbom.get("bomFormat") != "CycloneDX":
-              raise SystemExit("Formato SBOM incorrecto")
-
-          if not sbom.get("components"):
-              raise SystemExit("SBOM sin componentes")
-          PY
-
-      - name: Publicar SBOM
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+  sast:
+    name: SAST
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          name: sbom-${{ github.sha }}
-          path: reports/sbom.cdx.json
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - run: python -m pip install --require-hashes -r requirements.txt
+      - name: Probar reglas propias con Semgrep real
+        run: |
+          image="$(python -c "import json; print(json.load(open('security/tools.json'))['semgrep'])")"
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e SEMGREP_ENABLE_VERSION_CHECK=0 -v "$PWD:/src:ro" -w /src "$image" semgrep --test security/semgrep --metrics=off
+      - name: SAST and complete source inventory
+        run: python security/ci_scan.py sast
+      - name: Verify exclusion and inline bypass rejection
+        run: python security/probe_sast.py
+      - name: Evidence SAST
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: sast-${{ github.run_id }}-${{ github.run_attempt }}
+          path: reports/sast.json
+          if-no-files-found: error
+          retention-days: 14
+
+  sca:
+    name: SCA
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: .security-cache/trivy
+          key: trivy-sca-${{ runner.os }}-${{ hashFiles('security/tools.json') }}-${{ github.run_id }}
+          restore-keys: trivy-sca-${{ runner.os }}-${{ hashFiles('security/tools.json') }}-
+      - run: python -m pip install --require-hashes -r requirements.txt
+      - name: SCA thresholds and validated SBOM
+        run: python security/ci_scan.py sca
+      - name: Evidence SCA
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: sca-${{ github.run_id }}-${{ github.run_attempt }}
+          path: reports/sca.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Publish CycloneDX SBOM of the successful build
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: sbom-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            reports/sbom.cdx.json
+            reports/sbom.cdx.provenance.json
           if-no-files-found: error
           retention-days: 30
 
-      - name: Publicar informes de analisis
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: security-reports-${{ github.sha }}
-          path: |
-            reports/semgrep.json
-            reports/trivy.json
-          if-no-files-found: warn
-          retention-days: 14
-
-  staging:
-    name: Staging y DAST autenticado
-    environment: staging
-    needs: quality
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    concurrency:
-      group: fleetsec-dast-${{ github.ref }}
-      cancel-in-progress: false
+  container:
+    name: Container and DAST
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       contents: read
-      issues: write
-
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ env.SOURCE_SHA }}
           persist-credentials: false
-
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: "3.12"
-
-      - name: Instalar dependencias de aplicacion
-        run: python -m pip install --require-hashes -r requirements.txt
-
-      - name: Preparar entorno aislado y credenciales temporales
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: .security-cache/trivy
+          key: trivy-image-${{ runner.os }}-${{ hashFiles('security/tools.json') }}-${{ github.run_id }}
+          restore-keys: trivy-image-${{ runner.os }}-${{ hashFiles('security/tools.json') }}-
+      - run: python -m pip install --require-hashes -r requirements.txt
+      - name: Build and scan the application image
+        run: python security/container_scan.py
+      - name: Prepare masked staging credentials
+        env:
+          # Only this step receives the secret; staging_runner masks it before exporting.
+          STAGING_DAST_PASSWORD_SECRET: ${{ secrets.STAGING_DAST_PASSWORD }}
         run: python security/staging_runner.py prepare
-
-      - name: Migrar y crear datos ficticios
-        run: |
-          python manage.py migrate --noinput
-          python manage.py seed_staging
-
-      - name: Arrancar staging en loopback
-        shell: bash
-        run: |
-          python manage.py runserver 127.0.0.1:8000 --noreload \
-            > "$RUNNER_TEMP/fleetsec-staging.log" 2>&1 &
-          echo "$!" > "$RUNNER_TEMP/fleetsec-staging.pid"
-
-      - name: Verificar commit, JWT, datos y OpenAPI
+      - name: Start the scanned image
+        run: python security/staging_container.py start
+      - name: Verify deployed revision and JWT
         run: python security/staging_runner.py verify
-
-      - name: Descargar imagen ZAP verificada
+      - name: Download immutable ZAP
         run: docker pull "$(python security/zap_runner.py image)"
-
-      - name: Ejecutar ZAP Automation Framework con JWT
+      - name: ZAP Automation Framework
         id: zap
         run: python security/zap_runner.py run
-
-      - name: Registrar hallazgos MEDIUM en GitHub
-        if: always() && (steps.zap.outcome == 'success' || steps.zap.outcome == 'failure')
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: python security/zap/issues.py reports/dast.json
-
-      - name: Aplicar gate DAST y cobertura OpenAPI
+      - name: DAST gate
         if: always() && (steps.zap.outcome == 'success' || steps.zap.outcome == 'failure')
         run: python security/zap/gate.py reports/dast.json
-
-      - name: Publicar resumen DAST saneado
+      - name: Evidence container and DAST
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: dast-${{ github.sha }}
+          name: container-dast-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
+            reports/container.json
+            reports/staging.json
+            reports/staging-container.json
             reports/dast.json
             reports/dast.html
             reports/coverage.json
-          if-no-files-found: warn
+          if-no-files-found: error
+          retention-days: 30
+      - name: Publish CycloneDX SBOM of the approved image
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: sbom-image-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            reports/image-sbom.cdx.json
+            reports/image-sbom.cdx.provenance.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Stop isolated staging
+        if: always()
+        run: python security/staging_container.py stop
+
+  secrets:
+    name: Secrets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+      - name: Verify synthetic AWS, JWT and database detection
+        run: python security/probe_secrets.py
+      - name: Scan history (full on push, incremental on pull requests)
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            python security/secrets_scan.py --range "$PR_BASE_SHA..$PR_HEAD_SHA"
+          else
+            python security/secrets_scan.py
+          fi
+      - name: Evidence secrets
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: secrets-${{ github.run_id }}-${{ github.run_attempt }}
+          path: reports/secrets.json
+          if-no-files-found: error
           retention-days: 14
 
-      - name: Publicar evidencia de staging sin credenciales
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: staging-${{ github.sha }}
-          path: reports/staging.json
-          if-no-files-found: warn
-          retention-days: 7
+  iac:
+    name: IaC
+    uses: ./.github/workflows/iac.yaml
 
-      - name: Detener staging
-        if: always()
-        shell: bash
+  summary:
+    name: CI summary
+    if: always()
+    needs: [tests, sast, sca, container, secrets, iac]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require every check
+        env:
+          RESULTS: ${{ toJSON(needs) }}
         run: |
-          if [ -f "$RUNNER_TEMP/fleetsec-staging.pid" ]; then
-            pid="$(cat "$RUNNER_TEMP/fleetsec-staging.pid")"
-            if kill -0 "$pid" 2>/dev/null; then
-              kill "$pid"
-            fi
-          fi
+          python - <<'PY'
+          import json, os
+          jobs = json.loads(os.environ["RESULTS"])
+          failed = [name for name, job in jobs.items() if job["result"] != "success"]
+          if failed:
+              raise SystemExit("Checks rechazados: " + ", ".join(failed))
+          print("Todos los controles completados.")
+          PY

@@ -18,17 +18,29 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def prepare_environment(directory, commit):
+def dast_credential(secret_value):
+    """Credencial de la cuenta DAST: GitHub Secret si existe; si no, efimera por ejecucion."""
+    if secret_value:
+        if len(secret_value) < 32 or "\r" in secret_value or "\n" in secret_value:
+            raise ValueError("El secret STAGING_DAST_PASSWORD debe tener al menos 32 caracteres en una linea.")
+        return secret_value, "github-secret"
+    # Forks y repositorios sin el secret configurado: nunca se usa un valor fijo.
+    return secrets.token_urlsafe(48), "ephemeral"
+
+
+def prepare_environment(directory, commit, secret_value=None):
     if not re.fullmatch(r"[0-9a-f]{40}", commit):
         raise ValueError("Se requiere un SHA completo.")
     temporary = Path(tempfile.mkdtemp(prefix="fleetsec-staging-", dir=directory)).resolve()
+    password, source = dast_credential(secret_value)
     return {
         "DJANGO_SETTINGS_MODULE": "config.settings_staging",
         "DJANGO_SECRET_KEY": secrets.token_urlsafe(64),
         "STAGING_COMMIT": commit,
         "STAGING_DB_PATH": str(temporary / "staging.sqlite3"),
         "STAGING_DAST_USERNAME": "dast-analista",
-        "STAGING_DAST_PASSWORD": secrets.token_urlsafe(48),
+        "STAGING_DAST_PASSWORD": password,
+        "STAGING_DAST_CREDENTIAL_SOURCE": source,
         "STAGING_URL": "http://127.0.0.1:8000",
     }
 
@@ -73,7 +85,7 @@ def mask_token(value):
         print(f"::add-mask::{escaped}", flush=True)
 
 
-def authenticate(base, username, password):
+def authenticate(base, username, password, *, include_refresh=False):
     status, _ = request_json(base, "/api/me/")
     if status != 401:
         raise ValueError("El endpoint de identidad no rechaza peticiones anonimas.")
@@ -90,6 +102,11 @@ def authenticate(base, username, password):
     status, identity = request_json(base, "/api/me/", token=token)
     if status != 200 or not isinstance(identity, dict) or identity.get("username") != username or identity.get("roles") != ["Analista"]:
         raise ValueError("La identidad autenticada no es el Analista de pruebas.")
+    if include_refresh:
+        refresh = tokens.get("refresh")
+        if not isinstance(refresh, str) or not refresh.strip():
+            raise ValueError("La API no emitio un token de renovacion.")
+        return token, refresh
     return token
 
 
@@ -131,14 +148,20 @@ def main():
     args = parser.parse_args()
     try:
         if args.command == "prepare":
-            commit = os.environ["GITHUB_SHA"]
+            commit = os.environ.get("SOURCE_SHA") or os.environ["GITHUB_SHA"]
             checkout = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
             if checkout != commit:
                 raise ValueError("El checkout no corresponde a GITHUB_SHA.")
-            export_environment(prepare_environment(os.environ["RUNNER_TEMP"], commit))
+            values = prepare_environment(os.environ["RUNNER_TEMP"], commit,
+                                         os.environ.get("STAGING_DAST_PASSWORD_SECRET"))
+            export_environment(values)
+            print(f"Credencial DAST: {values['STAGING_DAST_CREDENTIAL_SOURCE']}.")
         else:
             result = verify(os.environ["STAGING_URL"], os.environ["STAGING_COMMIT"],
                             os.environ["STAGING_DAST_USERNAME"], os.environ["STAGING_DAST_PASSWORD"])
+            if os.environ.get("FLEETSEC_IMAGE_ID"):
+                result["image_id"] = os.environ["FLEETSEC_IMAGE_ID"]
+            result["credential_source"] = os.environ.get("STAGING_DAST_CREDENTIAL_SOURCE", "unknown")
             output = Path("reports/staging.json")
             output.parent.mkdir(exist_ok=True)
             output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")

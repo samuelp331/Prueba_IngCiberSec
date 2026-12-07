@@ -1,0 +1,10 @@
+{
+  "owners": ["owner1", "owner2"],
+  "required_approvals": 2,
+  "protected_branches": ["main", "develop"],
+  "required_check": "security/merge-gate",
+  "maximum_runtime_seconds": 900,
+  "break_glass_max_hours": 24,
+  "break_glass_allowed_controls": ["runtime-budget"],
+  "never_bypass": ["tests", "sast", "sca", "container", "dast", "iac", "secrets", "policy-integrity", "missing-evidence"]
+}

@@ -12,4 +12,11 @@ reports/
 calculadora/
 .security-scan/
 /calculadora_imc/
-/README.md
+/.iac-tools/
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+infra/.build/
+infra/.work/
+.security-cache/

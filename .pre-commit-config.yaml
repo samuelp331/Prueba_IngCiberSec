@@ -1,0 +1,13 @@
+# Alternativa estandar al hook versionado .githooks/pre-commit (python security/install_hooks.py).
+# Uso: pip install pre-commit && pre-commit install
+# Ejecuta la misma politica Gitleaks (imagen fijada por digest) sobre los bytes del indice.
+repos:
+  - repo: local
+    hooks:
+      - id: fleetsec-gitleaks-staged
+        name: Gitleaks (AWS, JWT y contrasenas de BD) sobre archivos staged
+        entry: python security/secrets_scan.py --staged
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]

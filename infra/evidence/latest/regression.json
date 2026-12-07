@@ -1,0 +1,11 @@
+{
+  "fleetsec": {
+    "exit_code": 0,
+    "tests": 35
+  },
+  "security": {
+    "exit_code": 0,
+    "tests": 45
+  },
+  "existing_workflow_sha256": "25eb8617c0506595b2191b1712ccdb7212ecfb3f26c4ceae59bf4b2c1b142a1f"
+}
