@@ -46,10 +46,10 @@ El código ya auditado se versiona en commits lógicos antes de modificarlo.
 
 | ID | Requisito | Cambio | Archivos | Verificación | Commit |
 |---|---|---|---|---|---|
-| [ ] R20 | E03-A IAM root keys | Regla Config `IAM_ROOT_ACCESS_KEY_CHECK` en la región principal | `regional/config.tf`, `infra/checks/controls.py` | evaluator (CONFIG_RULES) | `feat(config): add iam root access key check managed rule` |
-| [ ] R21 | E03-B metric filters | Filtro y alarma para `DisableKey` y `ScheduleKeyDeletion` (CIS 4.7) | `monitoring.tf`, `infra/checks/metric_filters.py`, test | evaluator (METRIC_PATTERN) | `feat(cloudtrail): alarm on kms key disable or scheduled deletion` |
-| [ ] R22 | E03-B GuardDuty | `EBS_MALWARE_PROTECTION` en cada región | `regional/guardduty.tf`, `controls.py`, test | evaluator | `feat(guardduty): enable ebs malware protection in every region` |
-| [ ] R23 | E03-C CommonRuleSet | `rule_action_override` COUNT solo para `SizeRestrictions_BODY`, justificado | `waf-acl/main.tf`, `controls.py`, test | evaluator (WAF_BLOCK, WAF_COUNT_ALLOWLIST) | `feat(waf): count common rule body size limit for incident payloads` |
+| [x] R20 | E03-A IAM root keys | Regla Config `IAM_ROOT_ACCESS_KEY_CHECK` en la región principal | `regional/config.tf`, `infra/checks/controls.py` | evaluator (CONFIG_RULES) | `feat(config): add iam root access key check managed rule` |
+| [x] R21 | E03-B metric filters | Filtro y alarma para `DisableKey` y `ScheduleKeyDeletion` (CIS 4.7) | `monitoring.tf`, `infra/checks/metric_filters.py`, test | evaluator (METRIC_PATTERN) | `feat(cloudtrail): alarm on kms key disable or scheduled deletion` |
+| [x] R22 | E03-B GuardDuty | `EBS_MALWARE_PROTECTION` en cada región | `regional/guardduty.tf`, `controls.py`, test | evaluator | `feat(guardduty): enable ebs malware protection in every region` |
+| [x] R23 | E03-C CommonRuleSet | `rule_action_override` COUNT solo para `SizeRestrictions_BODY`, justificado | `waf-acl/main.tf`, `controls.py`, test | evaluator (WAF_BLOCK, WAF_COUNT_ALLOWLIST) | `feat(waf): count common rule body size limit for incident payloads` |
 
 ## C. Pipeline (E01)
 
