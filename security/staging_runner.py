@@ -73,7 +73,7 @@ def mask_token(value):
         print(f"::add-mask::{escaped}", flush=True)
 
 
-def authenticate(base, username, password):
+def authenticate(base, username, password, *, include_refresh=False):
     status, _ = request_json(base, "/api/me/")
     if status != 401:
         raise ValueError("El endpoint de identidad no rechaza peticiones anonimas.")
@@ -90,6 +90,11 @@ def authenticate(base, username, password):
     status, identity = request_json(base, "/api/me/", token=token)
     if status != 200 or not isinstance(identity, dict) or identity.get("username") != username or identity.get("roles") != ["Analista"]:
         raise ValueError("La identidad autenticada no es el Analista de pruebas.")
+    if include_refresh:
+        refresh = tokens.get("refresh")
+        if not isinstance(refresh, str) or not refresh.strip():
+            raise ValueError("La API no emitio un token de renovacion.")
+        return token, refresh
     return token
 
 

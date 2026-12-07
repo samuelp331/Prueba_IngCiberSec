@@ -36,6 +36,19 @@ class ZapPolicyTests(unittest.TestCase):
         self.assertTrue(result["passed"])
         self.assertIn("POST /api/token/", result["missing"])
 
+    def test_token_endpoints_complete_openapi_coverage(self):
+        credentials = {"username": "dast-analista", "password": "synthetic-not-a-credential", "refresh": "synthetic-refresh"}
+        plan = build_plan(BASE, self.schema, {"fixtures": {"incidentes": [1], "acciones": [1]}}, "test-token", credentials)
+        har = {"log": {"entries": [{
+            "request": {"url": item["url"], "method": item["method"],
+                        "headers": [{"name": "Authorization", "value": "Bearer test-token"}]},
+            "response": {"status": item["responseCode"]},
+        } for item in plan["jobs"][1]["requests"]]}}
+        result = coverage(self.schema, har, BASE, "test-token")
+        self.assertEqual((result["covered"], result["total"], result["missing"]), (11, 11, []))
+        bodies = {item["url"]: json.loads(item["data"]) for item in plan["jobs"][1]["requests"] if item["method"] == "POST" and "/token" in item["url"]}
+        self.assertEqual(bodies[BASE + "/api/token/refresh/"], {"refresh": "synthetic-refresh"})
+
     def test_duplicates_errors_wrong_host_or_token_do_not_inflate_coverage(self):
         entry = self.har["log"]["entries"][0]
         har = {"log": {"entries": [entry, copy.deepcopy(entry)]}}

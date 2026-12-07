@@ -59,7 +59,7 @@ def write_safe_html(output, result):
     )
 
 
-def build_plan(base, schema, fixture, token):
+def build_plan(base, schema, fixture, token, credentials=None):
     staging_host(base)
     plan = yaml.safe_load((ROOT / "security/zap/automation.yaml").read_text())
     plan["env"]["contexts"] = [{
@@ -84,6 +84,13 @@ def build_plan(base, schema, fixture, token):
         ("POST", "/api/acciones/", {"incidente": incident, "tipo": "nota", "descripcion": "Prueba ZAP"}, 201),
         ("GET", f"/api/acciones/{action}/", None, 200),
     ]
+    if credentials:
+        # Las operaciones publicas de emision y renovacion tambien forman parte del
+        # contrato: se ejercitan con la cuenta DAST efimera para no reducir el denominador.
+        requests += [
+            ("POST", "/api/token/", {"username": credentials["username"], "password": credentials["password"]}, 200),
+            ("POST", "/api/token/refresh/", {"refresh": credentials["refresh"]}, 200),
+        ]
     for method, path, data, status in requests:
         item = {"url": base + path, "method": method, "responseCode": status,
                 "headers": [f"Authorization: Bearer {token}", "Content-Type: application/json"]}
@@ -101,10 +108,13 @@ def prepare(private, base):
     committed = yaml.safe_load((ROOT / "security/openapi.yaml").read_text(encoding="utf-8"))
     if status != 200 or schema != committed:
         raise ValueError("El contrato servido no coincide con el contrato versionado.")
-    token = authenticate(base, os.environ["STAGING_DAST_USERNAME"], os.environ["STAGING_DAST_PASSWORD"])
+    username, password = os.environ["STAGING_DAST_USERNAME"], os.environ["STAGING_DAST_PASSWORD"]
+    token, refresh = authenticate(base, username, password, include_refresh=True)
     ensure_token_budget(token)
+    credentials = {"username": username, "password": password, "refresh": refresh}
     (private / "openapi.json").write_text(json.dumps(schema), encoding="utf-8")
-    (private / "plan.yaml").write_text(yaml.safe_dump(build_plan(base, schema, fixture, token)), encoding="utf-8")
+    # plan.yaml queda en el directorio privado temporal: contiene JWT y credencial efimera.
+    (private / "plan.yaml").write_text(yaml.safe_dump(build_plan(base, schema, fixture, token, credentials)), encoding="utf-8")
     return schema, token
 
 
