@@ -204,10 +204,11 @@ def evaluate(plan, policies=None):
     home = root_call["region"]["constant_value"]
     for a, v in selected("aws_config_configuration_recorder"):
         require(v["recording_group"][0]["all_supported"] is True and v["recording_group"][0]["include_global_resource_types"] == (v["region"] == home), "CONFIG_GLOBAL_HOME", a)
-    rule_ids = {"CLOUD_TRAIL_ENABLED", "ENCRYPTED_VOLUMES", "GUARDDUTY_ENABLED_CENTRALIZED", "S3_BUCKET_PUBLIC_READ_PROHIBITED", "IAM_PASSWORD_POLICY", "ROOT_ACCOUNT_MFA_ENABLED"}
+    global_rules = {"IAM_PASSWORD_POLICY", "ROOT_ACCOUNT_MFA_ENABLED", "IAM_ROOT_ACCESS_KEY_CHECK"}
+    rule_ids = {"CLOUD_TRAIL_ENABLED", "ENCRYPTED_VOLUMES", "GUARDDUTY_ENABLED_CENTRALIZED", "S3_BUCKET_PUBLIC_READ_PROHIBITED"} | global_rules
     for region in expected:
         actual = {v["source"][0]["source_identifier"] for _, v in selected("aws_config_config_rule") if v["region"] == region}
-        require(actual == (rule_ids if region == home else rule_ids - {"IAM_PASSWORD_POLICY", "ROOT_ACCOUNT_MFA_ENABLED"}), "CONFIG_RULES", region)
+        require(actual == (rule_ids if region == home else rule_ids - global_rules), "CONFIG_RULES", region)
     for a, v in selected("aws_sns_topic"):
         require(wired(a, "kms_master_key_id", "aws_kms_key.alerts.arn"), "SNS_CMK", a)
     for a, v in selected("aws_cloudwatch_metric_alarm"):

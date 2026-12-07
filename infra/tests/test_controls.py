@@ -127,6 +127,12 @@ class BaselineTests(unittest.TestCase):
         plan["resource_changes"] = [r for r in plan["resource_changes"] if not (r["type"] == "aws_guardduty_detector" and r["change"]["after"]["region"] == "us-west-2")]
         self.assertIn("REGIONAL_COVERAGE", {f["control"] for f in evaluate(plan)})
 
+    def test_negative_root_access_key_rule_missing(self):
+        plan = copy.deepcopy(self.plan)
+        plan["resource_changes"] = [r for r in plan["resource_changes"] if not (
+            r["type"] == "aws_config_config_rule" and r["change"]["after"]["source"][0]["source_identifier"] == "IAM_ROOT_ACCESS_KEY_CHECK")]
+        self.assertIn("CONFIG_RULES", {f["control"] for f in evaluate(plan)})
+
     def test_positive_and_negative_metric_events(self):
         self.assertEqual(filter_failures(self.plan), [])
 

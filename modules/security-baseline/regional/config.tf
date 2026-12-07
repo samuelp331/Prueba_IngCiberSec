@@ -30,10 +30,11 @@ locals {
     s3-bucket-public-read-prohibited = { identifier = "S3_BUCKET_PUBLIC_READ_PROHIBITED", parameters = {} }
     iam-password-policy              = { identifier = "IAM_PASSWORD_POLICY", parameters = { MinimumPasswordLength = "14", MaxPasswordAge = "90", PasswordReusePrevention = "24", RequireUppercaseCharacters = "true", RequireLowercaseCharacters = "true", RequireSymbols = "true", RequireNumbers = "true" } }
     root-account-mfa-enabled         = { identifier = "ROOT_ACCOUNT_MFA_ENABLED", parameters = {} }
+    iam-root-access-key-check        = { identifier = "IAM_ROOT_ACCESS_KEY_CHECK", parameters = {} }
   }
 }
 resource "aws_config_config_rule" "baseline" {
-  for_each         = { for name, rule in local.config_rules : name => rule if var.region == var.home_region || !contains(["iam-password-policy", "root-account-mfa-enabled"], name) }
+  for_each         = { for name, rule in local.config_rules : name => rule if var.region == var.home_region || !contains(["iam-password-policy", "root-account-mfa-enabled", "iam-root-access-key-check"], name) }
   region           = var.region
   name             = each.key
   input_parameters = jsonencode(each.value.parameters)
