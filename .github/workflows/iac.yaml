@@ -10,7 +10,7 @@ jobs:
   validate:
     name: Terraform validation
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 15
     env:
       AWS_EC2_METADATA_DISABLED: "true"
       PYTHONUTF8: "1"
