@@ -26,7 +26,7 @@ def import_xml():
     try:
         if Config.SECURE:
             # SECURE: defusedxml forbids DTDs and external entities.
-            from defusedxml.lxml import fromstring as safe_fromstring
+            from defusedxml.ElementTree import fromstring as safe_fromstring
             root = safe_fromstring(data)
             return jsonify(parsed=_text_of(root))
         # VULNERABLE: entities resolved, DTD loaded, local files reachable.
