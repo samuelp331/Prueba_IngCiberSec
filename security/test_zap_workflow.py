@@ -105,8 +105,21 @@ class DastWorkflowTests(unittest.TestCase):
             self.assertNotIn("|| true", step.get("run", ""))
             self.assertFalse(step.get("continue-on-error", False))
             if step.get("uses", "").startswith("actions/upload-artifact@"):
-                self.assertEqual(step["if"], "always()")
+                self.assertEqual(step["if"], "success()" if "SBOM" in step["name"] else "always()")
         self.assertEqual(set(workflow['jobs']['summary']['needs']), {'tests', 'sast', 'sca', 'container', 'secrets', 'iac'})
+
+    def test_sbom_artifacts_are_published_only_after_successful_gates(self):
+        workflow = yaml.safe_load((ROOT / ".github/workflows/test_build.yaml").read_text(encoding="utf-8"))
+        uploads = [(job, step) for job, data in workflow["jobs"].items() for step in data.get("steps", [])
+                   if step.get("uses", "").startswith("actions/upload-artifact@")]
+        sboms = [(job, step) for job, step in uploads if "sbom" in step["with"]["path"]]
+        self.assertEqual({job for job, _ in sboms}, {"sca", "container"})
+        for job, step in sboms:
+            self.assertEqual(step["if"], "success()")
+            self.assertTrue(step["with"]["name"].startswith("sbom"))
+        for job, step in uploads:
+            if (job, step) not in sboms:
+                self.assertNotIn("sbom", step["with"]["path"])
 
     def test_privileged_review_only_checks_out_protected_default_branch(self):
         workflow = yaml.safe_load((ROOT / '.github/workflows/security_review.yaml').read_text())

@@ -98,13 +98,20 @@ jobs:
       - run: python -m pip install --require-hashes -r requirements.txt
       - name: SCA thresholds and validated SBOM
         run: python security/ci_scan.py sca
-      - name: Evidence SCA and SBOM
+      - name: Evidence SCA
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: sca-${{ github.run_id }}-${{ github.run_attempt }}
+          path: reports/sca.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Publish CycloneDX SBOM of the successful build
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: sbom-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
-            reports/sca.json
             reports/sbom.cdx.json
             reports/sbom.cdx.provenance.json
           if-no-files-found: error
@@ -155,13 +162,21 @@ jobs:
           name: container-dast-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             reports/container.json
-            reports/image-sbom.cdx.json
-            reports/image-sbom.cdx.provenance.json
             reports/staging.json
             reports/staging-container.json
             reports/dast.json
             reports/dast.html
             reports/coverage.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Publish CycloneDX SBOM of the approved image
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: sbom-image-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            reports/image-sbom.cdx.json
+            reports/image-sbom.cdx.provenance.json
           if-no-files-found: error
           retention-days: 30
       - name: Stop isolated staging
