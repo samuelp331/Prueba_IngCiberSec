@@ -1,10 +1,10 @@
 {
   "summary": {
-    "passed": 338,
+    "passed": 350,
     "failed": 0,
     "skipped": 32,
     "parsing_errors": 0,
-    "resource_count": 142,
+    "resource_count": 144,
     "checkov_version": "3.2.495"
   },
   "failed": [],
@@ -50,19 +50,29 @@
       "reason": "Checkov plan treats a new CMK ARN as absent before apply. See infra/checks/exceptions.json."
     },
     {
-      "check": "CKV2_AWS_48",
-      "resource": "module.baseline.module.regional[\"us-east-1\"].aws_config_configuration_recorder.main",
-      "reason": "Global IAM recording is enabled only in the home region, not duplicated regionally. See infra/checks/exceptions.json."
+      "check": "CKV2_AWS_45",
+      "resource": "module.baseline.module.regional[\"us-east-1\"].aws_config_configuration_recorder_status.main",
+      "reason": "Plan graph cannot link the new regional recorder ID to its enabled status. See infra/checks/exceptions.json."
     },
     {
-      "check": "CKV2_AWS_48",
-      "resource": "module.baseline.module.regional[\"us-west-2\"].aws_config_configuration_recorder.main",
-      "reason": "Global IAM recording is enabled only in the home region, not duplicated regionally. See infra/checks/exceptions.json."
+      "check": "CKV2_AWS_45",
+      "resource": "module.baseline.module.regional[\"us-west-2\"].aws_config_configuration_recorder_status.main",
+      "reason": "Plan graph cannot link the new regional recorder ID to its enabled status. See infra/checks/exceptions.json."
     },
     {
       "check": "CKV2_AWS_65",
       "resource": "module.baseline.aws_s3_bucket_ownership_controls.main",
       "reason": "Only cdn permits ACLs because CloudFront legacy log delivery requires them. Other buckets enforce ownership. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV2_AWS_47",
+      "resource": "module.baseline.aws_cloudfront_distribution.api",
+      "reason": "Plan graph cannot link the distribution through a child-module WAF ARN. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV2_AWS_76",
+      "resource": "module.baseline.aws_lb.public",
+      "reason": "Plan graph cannot link the new ALB through a child-module WAF ARN. See infra/checks/exceptions.json."
     },
     {
       "check": "CKV2_AWS_3",
@@ -75,24 +85,14 @@
       "reason": "Standalone account scope has no AWS Organizations administrator/member relationship. See infra/checks/exceptions.json."
     },
     {
-      "check": "CKV2_AWS_47",
-      "resource": "module.baseline.aws_cloudfront_distribution.api",
-      "reason": "Plan graph cannot link the distribution through a child-module WAF ARN. See infra/checks/exceptions.json."
+      "check": "CKV2_AWS_48",
+      "resource": "module.baseline.module.regional[\"us-east-1\"].aws_config_configuration_recorder.main",
+      "reason": "Global IAM recording is enabled only in the home region, not duplicated regionally. See infra/checks/exceptions.json."
     },
     {
-      "check": "CKV2_AWS_45",
-      "resource": "module.baseline.module.regional[\"us-east-1\"].aws_config_configuration_recorder_status.main",
-      "reason": "Plan graph cannot link the new regional recorder ID to its enabled status. See infra/checks/exceptions.json."
-    },
-    {
-      "check": "CKV2_AWS_45",
-      "resource": "module.baseline.module.regional[\"us-west-2\"].aws_config_configuration_recorder_status.main",
-      "reason": "Plan graph cannot link the new regional recorder ID to its enabled status. See infra/checks/exceptions.json."
-    },
-    {
-      "check": "CKV2_AWS_76",
-      "resource": "module.baseline.aws_lb.public",
-      "reason": "Plan graph cannot link the new ALB through a child-module WAF ARN. See infra/checks/exceptions.json."
+      "check": "CKV2_AWS_48",
+      "resource": "module.baseline.module.regional[\"us-west-2\"].aws_config_configuration_recorder.main",
+      "reason": "Global IAM recording is enabled only in the home region, not duplicated regionally. See infra/checks/exceptions.json."
     },
     {
       "check": "CKV_AWS_378",
@@ -135,7 +135,7 @@
       "reason": "Plan graph cannot link unknown SG IDs to new workload resources. See infra/checks/exceptions.json."
     },
     {
-      "check": "CKV2_AWS_6",
+      "check": "CKV2_AWS_61",
       "resource": "module.baseline.aws_s3_bucket.main",
       "reason": "Checkov plan loses for_each associations to standalone bucket controls. See infra/checks/exceptions.json."
     },
@@ -150,17 +150,7 @@
       "reason": "Cross-region S3 replication is outside the declared storage architecture; regional detection is not replication. See infra/checks/exceptions.json."
     },
     {
-      "check": "CKV_AWS_19",
-      "resource": "module.baseline.aws_s3_bucket.main",
-      "reason": "SSE-KMS on audit telemetry uploads cdn; ALB and S3 access-log sinks require SSE-S3. Checkov cannot resolve the per-instance encryption graph. See infra/checks/exceptions.json."
-    },
-    {
-      "check": "CKV2_AWS_61",
-      "resource": "module.baseline.aws_s3_bucket.main",
-      "reason": "Checkov plan loses for_each associations to standalone bucket controls. See infra/checks/exceptions.json."
-    },
-    {
-      "check": "CKV_AWS_21",
+      "check": "CKV2_AWS_6",
       "resource": "module.baseline.aws_s3_bucket.main",
       "reason": "Checkov plan loses for_each associations to standalone bucket controls. See infra/checks/exceptions.json."
     },
@@ -168,6 +158,16 @@
       "check": "CKV_AWS_145",
       "resource": "module.baseline.aws_s3_bucket.main",
       "reason": "SSE-KMS on audit telemetry uploads cdn; ALB and S3 access-log sinks require SSE-S3. Checkov cannot resolve the per-instance encryption graph. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV_AWS_19",
+      "resource": "module.baseline.aws_s3_bucket.main",
+      "reason": "SSE-KMS on audit telemetry uploads cdn; ALB and S3 access-log sinks require SSE-S3. Checkov cannot resolve the per-instance encryption graph. See infra/checks/exceptions.json."
+    },
+    {
+      "check": "CKV_AWS_21",
+      "resource": "module.baseline.aws_s3_bucket.main",
+      "reason": "Checkov plan loses for_each associations to standalone bucket controls. See infra/checks/exceptions.json."
     }
   ],
   "parsing_errors": 0,

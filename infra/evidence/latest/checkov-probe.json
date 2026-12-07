@@ -1,0 +1,7 @@
+{
+  "tool": "Checkov",
+  "unsafe_blocked": 16,
+  "safe_passed": 4,
+  "scanner_exit_code": 1,
+  "status": "PASS"
+}

@@ -1,49 +1,52 @@
 {
   "terraform-version": {
     "exit_code": 0,
-    "seconds": 0.06
+    "seconds": 0.23
   },
   "checkov-version": {
     "exit_code": 0,
-    "seconds": 6.48
+    "seconds": 16.0
   },
   "fmt-modules": {
     "exit_code": 0,
-    "seconds": 0.09
+    "seconds": 0.12
   },
   "fmt-infra": {
     "exit_code": 0,
-    "seconds": 0.05
+    "seconds": 0.08
   },
   "init": {
     "exit_code": 0,
-    "seconds": 2.38
+    "seconds": 4.53
   },
   "validate": {
     "exit_code": 0,
-    "seconds": 3.7
+    "seconds": 6.31
   },
   "plan": {
     "exit_code": 0,
-    "seconds": 9.52
+    "seconds": 12.83
   },
   "show-json": {
     "exit_code": 0,
-    "seconds": 3.77
+    "seconds": 4.12
   },
   "checkov-code": {
     "exit_code": 0,
-    "seconds": 14.53
+    "seconds": 25.05
   },
   "checkov-plan": {
     "exit_code": 0,
-    "seconds": 9.03
+    "seconds": 22.28
+  },
+  "checkov-probe": {
+    "exit_code": 0
   },
   "controls": {
     "exit_code": 0
   },
   "unit-tests": {
     "exit_code": 0,
-    "seconds": 1.09
+    "seconds": 10.27
   }
 }

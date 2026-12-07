@@ -7,7 +7,7 @@
   },
   "checkov": "3.2.495",
   "python": "3.12.12",
-  "evaluated_at_utc": "2026-12-06T14:55:45.107604+00:00",
+  "evaluated_at_utc": "2026-12-07T06:41:55.483637+00:00",
   "aws_credentials": "fictional provider literals only",
   "apply_executed": false
 }
