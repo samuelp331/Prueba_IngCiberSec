@@ -1,5 +1,6 @@
 import os
 import runpy
+import secrets
 from unittest.mock import Mock, patch
 
 from django.http import HttpResponse
@@ -12,7 +13,7 @@ class AWSConfigurationTests(SimpleTestCase):
     def test_opt_in_postgres_uses_injected_secret_and_verified_tls(self):
         values = {
             "PGDATABASE": "fleetsec", "PGUSER": "fleetsec_app",
-            "PGPASSWORD": "FICTITIOUS-TEST-VALUE", "PGHOST": "example.invalid",
+            "PGPASSWORD": secrets.token_urlsafe(32), "PGHOST": "example.invalid",
             "PGSSLROOTCERT": "/app/rds-ca.pem",
         }
         with patch.dict(os.environ, values):
