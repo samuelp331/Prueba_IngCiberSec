@@ -16,7 +16,8 @@ def protection(policy, app_id):
     if type(app_id) is not int or app_id <= 0:
         raise ValueError('Se requiere el ID real de la App que publica el check.')
     return {
-        'required_status_checks': {'strict': True, 'contexts': [],
+        # Only 'checks': GitHub rejects payloads that also send the legacy 'contexts' list (HTTP 422).
+        'required_status_checks': {'strict': True,
             'checks': [{'context': policy['required_check'], 'app_id': app_id}]},
         'enforce_admins': True,
         'required_pull_request_reviews': {'dismiss_stale_reviews': True,
