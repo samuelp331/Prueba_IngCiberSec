@@ -55,6 +55,22 @@ class ReviewGateTests(unittest.TestCase):
             with self.assertRaises(gate.ReviewFailure):
                 gate.verify_jobs(bad)
 
+    def test_gate_own_check_run_is_not_counted_as_a_workflow_job(self):
+        jobs = [{'name': name, 'status': 'completed', 'conclusion': 'success', 'runner_id': 1000,
+                 'started_at': '2026-12-06T01:00:00Z', 'completed_at': '2026-12-06T01:05:00Z'} for name in gate.JOBS]
+        own = {'name': POLICY['required_check'], 'status': 'in_progress', 'conclusion': None,
+               'runner_id': None, 'started_at': '2026-12-06T01:06:00Z', 'completed_at': None}
+        stale = {**own, 'status': 'completed', 'conclusion': 'stale', 'completed_at': '2026-12-06T02:00:00Z'}
+        with self.assertRaises(gate.ReviewFailure):
+            gate.runtime_seconds(jobs + [own])
+        kept = gate.workflow_jobs(jobs + [own, stale], POLICY['required_check'])
+        gate.verify_jobs(kept)
+        self.assertEqual(gate.runtime_seconds(kept), 300)
+        # A real job reusing the check name has a runner: it stays and the inventory rejects it.
+        impostor = {**jobs[0], 'name': POLICY['required_check']}
+        with self.assertRaises(gate.ReviewFailure):
+            gate.verify_jobs(gate.workflow_jobs(jobs + [impostor], POLICY['required_check']))
+
     def test_artifacts_are_read_as_data_and_missing_reports_rejected(self):
         data = io.BytesIO()
         with zipfile.ZipFile(data, 'w') as archive:
