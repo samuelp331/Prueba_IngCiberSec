@@ -1,0 +1,10 @@
+**
+!Dockerfile
+!requirements.txt
+!manage.py
+!config/
+!config/**
+!fleetsec/
+!fleetsec/**
+**/__pycache__
+**/*.pyc
