@@ -1,0 +1,40 @@
+# Evidencia generada automaticamente; salida sin editar debajo de la linea ----
+# Fecha UTC: 2026-12-07T07:15:43Z
+# Commit evaluado: f8107c383561918016e2791fc78875ce9561a6fb
+# Comando: docker run --network none semgrep/semgrep@sha256:0c8dfa7aa1ca8c50233ec9110e8cd88d139dedd603d56507493f74c6f4b3e062 semgrep --test security/semgrep ; python security/ci_scan.py sast (semgrep scan --config security/semgrep/fleetsec.yaml --disable-nosem --strict config fleetsec)
+# ----
+## Pruebas de reglas
+               
+               
+┌─────────────┐
+│ Scan Status │
+└─────────────┘
+  Scanning 1 file with 3 Code rules:
+  Scanning 1 file with 3 python rules.
+3/3: ✓ All tests passed
+No tests for fixes found.
+# exit_code=0
+## Escaneo de fuentes (texto)
+               
+               
+┌─────────────┐
+│ Scan Status │
+└─────────────┘
+  Scanning 28 files tracked by git with 3 Code rules:
+  Scanning 27 files with 3 python rules.
+                
+                
+┌──────────────┐
+│ Scan Summary │
+└──────────────┘
+✅ Scan completed successfully.
+ • Findings: 0 (0 blocking)
+ • Rules run: 3
+ • Targets scanned: 27
+ • Parsed lines: ~100.0%
+ • No ignore information available
+Ran 3 rules on 27 files: 0 findings.
+# exit_code=0
+## Gate del pipeline
+SAST aprobado.
+# exit_code=0

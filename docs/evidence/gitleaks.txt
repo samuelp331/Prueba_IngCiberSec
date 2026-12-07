@@ -1,0 +1,18 @@
+# Evidencia generada automaticamente; salida sin editar debajo de la linea ----
+# Fecha UTC: 2026-12-07T07:16:09Z
+# Commit evaluado: f8107c383561918016e2791fc78875ce9561a6fb
+# Comando: python security/secrets_scan.py (gitleaks git --log-opts=HEAD --config security/gitleaks.toml --redact=100 --ignore-gitleaks-allow)
+# ----
+v8.30.1
+## Historial completo
+Gitleaks: 0 hallazgos activos; 3 falsos positivos documentados.
+# exit_code=0
+## Informe saneado reports/secrets.json
+{
+  "complete": true,
+  "scope": "history reachable from HEAD",
+  "tool": "ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f",
+  "passed": true,
+  "documented_false_positives": 3,
+  "findings": []
+}
