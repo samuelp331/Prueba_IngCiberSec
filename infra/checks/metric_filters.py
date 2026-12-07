@@ -91,6 +91,8 @@ CASES = {
                        [{"eventSource": "ec2.amazonaws.com", "eventName": "DescribeSecurityGroups"}, {"eventSource": "other", "eventName": "CreateSecurityGroup"}, {}]),
     "kms_rotation": ([{"eventSource": "kms.amazonaws.com", "eventName": "DisableKeyRotation"}],
                      [{"eventSource": "kms.amazonaws.com", "eventName": "EnableKeyRotation"}, {"eventSource": "other", "eventName": "DisableKeyRotation"}, {}]),
+    "kms_deletion": ([{"eventSource": "kms.amazonaws.com", "eventName": name} for name in ["DisableKey", "ScheduleKeyDeletion"]],
+                     [{"eventSource": "kms.amazonaws.com", "eventName": "EnableKey"}, {"eventSource": "kms.amazonaws.com", "eventName": "CancelKeyDeletion"}, {"eventSource": "other", "eventName": "DisableKey"}, {}]),
 }
 
 

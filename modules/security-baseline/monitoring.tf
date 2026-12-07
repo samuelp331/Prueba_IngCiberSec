@@ -5,6 +5,7 @@ locals {
     iam            = "{ ($.eventSource = \"iam.amazonaws.com\") && ($.readOnly = false) }"
     security_group = "{ ($.eventSource = \"ec2.amazonaws.com\") && (($.eventName = \"AuthorizeSecurityGroupIngress\") || ($.eventName = \"AuthorizeSecurityGroupEgress\") || ($.eventName = \"RevokeSecurityGroupIngress\") || ($.eventName = \"RevokeSecurityGroupEgress\") || ($.eventName = \"CreateSecurityGroup\") || ($.eventName = \"DeleteSecurityGroup\") || ($.eventName = \"ModifySecurityGroupRules\")) }"
     kms_rotation   = "{ ($.eventSource = \"kms.amazonaws.com\") && ($.eventName = \"DisableKeyRotation\") }"
+    kms_deletion   = "{ ($.eventSource = \"kms.amazonaws.com\") && (($.eventName = \"DisableKey\") || ($.eventName = \"ScheduleKeyDeletion\")) }"
   }
 }
 resource "aws_cloudwatch_log_metric_filter" "security" {

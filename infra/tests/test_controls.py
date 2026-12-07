@@ -141,7 +141,7 @@ class BaselineTests(unittest.TestCase):
         for resource in plan["resource_changes"]:
             if resource["type"] == "aws_cloudwatch_log_metric_filter":
                 resource["change"]["after"]["pattern"] = '{ $.eventName = "NeverOccurs" }'
-        self.assertEqual(len(filter_failures(plan)), 5)
+        self.assertEqual(len(filter_failures(plan)), 6)
 
     def test_filter_rejects_unknown_grammar(self):
         with self.assertRaises(ValueError):
