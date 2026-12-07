@@ -108,6 +108,13 @@ class DastWorkflowTests(unittest.TestCase):
                 self.assertEqual(step["if"], "success()" if "SBOM" in step["name"] else "always()")
         self.assertEqual(set(workflow['jobs']['summary']['needs']), {'tests', 'sast', 'sca', 'container', 'secrets', 'iac'})
 
+    def test_dast_secret_reaches_only_the_credential_preparation_step(self):
+        workflow = (ROOT / ".github/workflows/test_build.yaml").read_text(encoding="utf-8")
+        self.assertEqual(workflow.count("${{ secrets."), 1)
+        steps = yaml.safe_load(workflow)["jobs"]["container"]["steps"]
+        prepare = next(s for s in steps if "staging_runner.py prepare" in s.get("run", ""))
+        self.assertEqual(prepare["env"], {"STAGING_DAST_PASSWORD_SECRET": "${{ secrets.STAGING_DAST_PASSWORD }}"})
+
     def test_sbom_artifacts_are_published_only_after_successful_gates(self):
         workflow = yaml.safe_load((ROOT / ".github/workflows/test_build.yaml").read_text(encoding="utf-8"))
         uploads = [(job, step) for job, data in workflow["jobs"].items() for step in data.get("steps", [])

@@ -142,6 +142,9 @@ jobs:
       - name: Build and scan the application image
         run: python security/container_scan.py
       - name: Prepare masked staging credentials
+        env:
+          # Only this step receives the secret; staging_runner masks it before exporting.
+          STAGING_DAST_PASSWORD_SECRET: ${{ secrets.STAGING_DAST_PASSWORD }}
         run: python security/staging_runner.py prepare
       - name: Start the scanned image
         run: python security/staging_container.py start
