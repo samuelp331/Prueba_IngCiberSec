@@ -1,0 +1,26 @@
+title = "FleetSec: credenciales AWS, JWT y bases de datos"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "fleetsec-aws-access-key"
+description = "AWS access key identifier"
+regex = '''\b(?:AKIA|ASIA)[A-Z0-9]{16}\b'''
+
+[[rules]]
+id = "fleetsec-jwt"
+description = "JWT completo"
+regex = '''\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b'''
+
+[[rules]]
+id = "fleetsec-db-password"
+description = "Contrasena de base de datos literal"
+regex = '''(?i)(?:db[_-]?password|pgpassword|database[_-]?password)["']?\s*[:=]\s*["']([^"'\r\n]{8,})["']'''
+secretGroup = 1
+
+[[rules]]
+id = "fleetsec-db-url"
+description = "URL de base de datos con credenciales"
+regex = '''(?i)(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?)://[^\s:/]+:([^\s@/]{8,})@'''
+secretGroup = 1
