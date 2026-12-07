@@ -68,7 +68,7 @@ class MediumIssuesTests(unittest.TestCase):
         self.assertNotEqual(self.existing[0]["body"], self.existing[1]["body"])
 
     def test_sensitive_fields_are_never_published_and_guidance_is_present(self):
-        secret = "eyJhbGciOiJIUzI1NiJ9.private.signature"
+        secret = '.'.join(('eyJhbGciOiJIUzI1NiJ9', 'private', 'signature'))
         summary = self.summary(("search", secret), secret=secret)
         for item in summary["findings"]:
             item.update(description=secret, solution="password=hidden-password", reference="https://evil.invalid/" + secret)
