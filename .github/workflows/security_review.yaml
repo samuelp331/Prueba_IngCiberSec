@@ -48,5 +48,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          export GITHUB_SHA_TRUSTED="$(git rev-parse HEAD)"
+          GITHUB_SHA_TRUSTED="$(git rev-parse HEAD)"
+          export GITHUB_SHA_TRUSTED
           python security/review_gate.py
