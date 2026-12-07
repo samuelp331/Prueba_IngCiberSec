@@ -113,12 +113,32 @@ eliminación administrativa según la política del repositorio final.
 
 ## Tiempo, caches y alcance
 
-Se mide tiempo de pared entre inicio del primer job y fin del último job de CI,
-sin sumar jobs paralelos. La cola y la revisión privilegiada posterior son tiempos
-adicionales; conservarlos aparte al medir entrega completa. Jobs independientes
-corren en paralelo, pip y las bases Trivy usan caches por lock/digest. El hook es
-incremental sobre el índice; CI conserva análisis completo, sin omitir controles
-por rutas modificadas. Los timeouts no prueban que se cumplan 15 minutos.
+Presupuesto: **900 segundos** (`maximum_runtime_seconds` en
+`security/review-policy.json`). Lo mide `review_gate.py` (`runtime_seconds`)
+como tiempo de pared entre el inicio del primer job y el fin del último job de
+CI, sin sumar jobs paralelos. Si una ejecución lo supera, el workflow de
+confianza la rechaza. Solo el break-glass descrito arriba admite esa excepción,
+nunca un fallo de seguridad. La cola y la revisión privilegiada posterior son
+tiempos adicionales y se miden aparte.
+
+| Optimización | Dónde | Efecto |
+|---|---|---|
+| Jobs independientes en paralelo | `test_build.yaml`: tests, sast, sca, container (+DAST), secrets e iac sin `needs` entre sí; solo `summary` espera | El tiempo total es el del job más lento, no la suma |
+| Caché de pip por lock | `actions/setup-python` con `cache: pip` y `cache-dependency-path` | Evita descargar dependencias con hash en cada job |
+| Caché de bases Trivy por digest | `actions/cache` en `.security-cache/trivy` (SCA e imagen), clave ligada a `security/tools.json` | Evita descargar la base de vulnerabilidades completa |
+| Imágenes fijadas por digest | `security/tools.json`, `zap_runner.py` | Sin resolución de etiquetas; capas reutilizables |
+| SAST sobre copia de fuentes | `ci_scan.py sast` copia `config/`, `fleetsec/` y reglas | No recorre `.venv`, cachés ni historial Git |
+| Gitleaks incremental en PR | `secrets_scan.py --range base..head` en eventos `pull_request` | Escanea solo los commits del PR; en push a ramas se analiza el historial completo |
+| Hook incremental | `.githooks/pre-commit` / `.pre-commit-config.yaml`: Gitleaks solo sobre el índice | Commits locales en segundos |
+| Concurrencia con cancelación | `concurrency: cancel-in-progress` por evento y ref | Ejecuciones obsoletas de la misma rama no consumen runners |
+| Timeouts por job | tests 8, sast 8, sca 10, container+DAST 15, secrets 8, iac 15, summary 2 (minutos); ZAP 720 s | Un job colgado falla rápido en lugar de agotar las 6 h por defecto |
+
+La reducción del alcance es solo temporal: Gitleaks en PR analiza los commits
+nuevos, porque la rama base ya se escaneó en su push. Ningún control se omite
+según las rutas modificadas.
+
+Los timeouts no prueban que se cumplan 15 minutos. Esa evidencia solo la dan
+los runs reales, con el tiempo calculado por el workflow de confianza.
 
 Registrar runs reales con cache fría y caliente después de publicar. La validación
 local usa cambios todavía sin commit: el SHA de HEAD identifica su base, no afirma
