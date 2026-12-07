@@ -29,3 +29,42 @@ rules:
       cwe:
         - "CWE-79: Cross-site Scripting"
     pattern: django.utils.safestring.mark_safe(...)
+  - id: fleetsec-drf-no-anonymous-api
+    languages: [python]
+    severity: HIGH
+    message: >-
+      FleetSec exige autenticación en toda la API REST.
+      No uses AllowAny ni listas de autenticación vacías; los únicos endpoints
+      públicos son los de emisión y refresco de JWT heredados de simplejwt.
+    metadata:
+      category: security
+      technology: [django, django-rest-framework]
+      cwe:
+        - "CWE-306: Missing Authentication for Critical Function"
+    pattern-either:
+      - pattern: |
+          class $VIEW(...):
+              ...
+              permission_classes = [..., rest_framework.permissions.AllowAny, ...]
+              ...
+      - pattern: |
+          class $VIEW(...):
+              ...
+              permission_classes = (..., rest_framework.permissions.AllowAny, ...)
+              ...
+      - pattern: |
+          class $VIEW(...):
+              ...
+              authentication_classes = []
+              ...
+      - pattern: |
+          class $VIEW(...):
+              ...
+              authentication_classes = ()
+              ...
+      - pattern: |
+          @rest_framework.decorators.permission_classes([..., rest_framework.permissions.AllowAny, ...])
+          def $FUNC(...):
+              ...
+      - pattern: |
+          {..., "DEFAULT_PERMISSION_CLASSES": [..., "rest_framework.permissions.AllowAny", ...], ...}
