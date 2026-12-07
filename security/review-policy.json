@@ -1,5 +1,5 @@
 {
-  "owners": ["owner1", "owner2"],
+  "owners": ["samuelp331", "sebastian031093"],
   "required_approvals": 2,
   "protected_branches": ["main", "develop"],
   "required_check": "security/merge-gate",
