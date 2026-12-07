@@ -72,6 +72,12 @@ def exception_request(run, inputs, requester, policy):
     return record, marker
 
 
+def workflow_jobs(jobs, required_check):
+    # The gate posts its own check run with GITHUB_TOKEN on the same SHA, so GitHub lists it among
+    # the CI run's jobs. It never has a runner; real workflow jobs always do, so none can hide here.
+    return [job for job in jobs if not (job.get('name') == required_check and job.get('runner_id') is None)]
+
+
 def runtime_seconds(jobs):
     parse = lambda value: datetime.fromisoformat(value.replace('Z', '+00:00'))
     if any(not job.get('started_at') or not job.get('completed_at') for job in jobs):
@@ -136,7 +142,8 @@ def evaluate(api, run, event, policy):
         raise ReviewFailure('Workflow o SHA no autorizado.')
     if run['event'] not in ('push', 'pull_request', 'pull_request_review', 'workflow_dispatch') or run['status'] != 'completed':
         raise ReviewFailure('Ejecucion incompleta o trigger no permitido.')
-    jobs = api.pages(f"actions/runs/{run['id']}/attempts/{run['run_attempt']}/jobs", 'jobs')
+    jobs = workflow_jobs(api.pages(f"actions/runs/{run['id']}/attempts/{run['run_attempt']}/jobs", 'jobs'),
+                         policy['required_check'])
     prs = api.pages('commits/' + sha + '/pulls')
     prs = [p for p in prs if p['state'] == 'open' and p['head']['sha'] == sha and p['base']['ref'] in policy['protected_branches']]
     approvals = []
