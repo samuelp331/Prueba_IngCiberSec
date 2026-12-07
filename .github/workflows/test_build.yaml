@@ -201,8 +201,16 @@ jobs:
           python-version: "3.12"
       - name: Verify synthetic AWS, JWT and database detection
         run: python security/probe_secrets.py
-      - name: Scan full reachable history
-        run: python security/secrets_scan.py
+      - name: Scan history (full on push, incremental on pull requests)
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            python security/secrets_scan.py --range "$PR_BASE_SHA..$PR_HEAD_SHA"
+          else
+            python security/secrets_scan.py
+          fi
       - name: Evidence secrets
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
