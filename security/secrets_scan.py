@@ -16,8 +16,12 @@ def scan_directory(source, output, *, repository=None, commit_range=None):
     with tempfile.TemporaryDirectory(prefix='fleetsec-gitleaks-') as directory:
         private = Path(directory)
         (private / 'empty-ignore').write_text('')
-        command = ['docker', 'run', '--rm', '--network', 'none', '--cap-drop', 'ALL',
-                   '-v', str(source.resolve()) + ':/scan:ro',
+        command = ['docker', 'run', '--rm', '--network', 'none', '--cap-drop', 'ALL']
+        if hasattr(os, 'getuid'):
+            # Sin CAP_DAC_OVERRIDE, root no puede leer ni escribir los temporales 0700 del
+            # runner Linux; se ejecuta con el UID/GID del dueño en vez de devolver capacidades.
+            command += ['--user', f'{os.getuid()}:{os.getgid()}', '-e', 'HOME=/tmp']
+        command += ['-v', str(source.resolve()) + ':/scan:ro',
                    '-v', str((ROOT / 'security/gitleaks.toml').resolve()) + ':/policy.toml:ro',
                    '-v', str(private.resolve()) + ':/out', image,
                    'git' if repository else 'dir', '/scan', '--config', '/policy.toml',

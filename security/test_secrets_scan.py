@@ -37,6 +37,18 @@ class IncrementalSecretScanTests(unittest.TestCase):
         self.assertIn('--log-opts=' + commit_range, commands[0])
         self.assertEqual(report['scope'], 'commits ' + commit_range)
 
+    def test_posix_runs_gitleaks_as_directory_owner_without_capabilities(self):
+        # Linux runners create 0700 temp dirs; root without CAP_DAC_OVERRIDE cannot use them.
+        with patch.object(secrets_scan.os, 'getuid', create=True, return_value=1001), \
+                patch.object(secrets_scan.os, 'getgid', create=True, return_value=127):
+            code, commands, _ = self.run_main()
+        self.assertEqual(code, 0)
+        command = commands[0]
+        self.assertEqual(command[command.index('--user') + 1], '1001:127')
+        self.assertEqual(command[command.index('--cap-drop') + 1], 'ALL')
+        self.assertNotIn('--cap-add', command)
+        self.assertNotIn('--privileged', command)
+
     def test_invalid_or_misplaced_ranges_are_rejected_before_scanning(self):
         for argv in (['--range', 'HEAD~5..HEAD'], ['--range', 'a' * 40 + '..' + 'b' * 40 + ' --all'],
                      ['--range', 'a' * 40 + '..' + 'b' * 40, '--directory', '.']):
