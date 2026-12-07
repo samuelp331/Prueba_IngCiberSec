@@ -29,8 +29,10 @@ class PipelineTests(unittest.TestCase):
             expected.add((entry["file"], entry["check"], entry["reason"]))
         actual = set()
         for path in (ROOT / "modules/security-baseline").rglob("*.tf"):
-            for check, reason in re.findall(r'#checkov:skip=(\w+):(.+) See infra/checks/exceptions.json\.', path.read_text()):
-                actual.add((path.relative_to(ROOT).as_posix(), check, reason))
+            for check, comment in re.findall(r'#checkov:skip=(\w+):([^\r\n]+)', path.read_text()):
+                suffix = ' See infra/checks/exceptions.json.'
+                self.assertTrue(comment.endswith(suffix), 'Unregistered Checkov suppression')
+                actual.add((path.relative_to(ROOT).as_posix(), check, comment.removesuffix(suffix)))
         self.assertEqual(expected, actual)
 
     def test_workflow_no_apply_and_no_failure_masking(self):

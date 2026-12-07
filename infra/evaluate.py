@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from infra.checks.controls import evaluate, identity_policies  # noqa: E402
 from infra.checks.metric_filters import filter_failures  # noqa: E402
+from infra.probe_checkov import probe  # noqa: E402
 
 
 def sanitize_checkov(report):
@@ -41,7 +42,7 @@ def main():
     checkov = [sys.executable, args.checkov_script] if args.checkov_script else [shutil.which("checkov") or "checkov"]
     evidence = ROOT / args.evidence
     evidence.mkdir(parents=True, exist_ok=True)
-    for name in ["commands", "versions", "validate", "plan", "checkov-code", "checkov-plan", "controls", "tests", "rotation-build", "source", "result"]:
+    for name in ["commands", "versions", "validate", "plan", "checkov-code", "checkov-plan", "checkov-probe", "controls", "tests", "rotation-build", "source", "result"]:
         (evidence / (name + ".json")).write_text('{"status": "NOT_RUN"}\n', encoding="utf-8")
     work = ROOT / "infra/.work" / uuid.uuid4().hex
     work.mkdir(parents=True)
@@ -105,7 +106,7 @@ def main():
         else:
             steps["checkov-plan"] = {"exit_code": 125, "reason": "No successful plan"}
         for name, flags in scans:
-            result = run(name, [*checkov, *flags, "--skip-download", "-o", "json"])
+            result = run(name, [*checkov, *flags, "--external-checks-dir", "infra/checks/checkov", "--skip-download", "-o", "json"])
             try:
                 safe = sanitize_checkov(json.loads(result.stdout))
                 safe["exit_code"] = result.returncode
@@ -114,6 +115,8 @@ def main():
                     steps[name + "-coverage"] = {"exit_code": 1}
             except (ValueError, KeyError, TypeError):
                 steps[name + "-report"] = {"exit_code": 1, "reason": "Missing or invalid scan report"}
+        save("checkov-probe", probe(checkov))
+        steps['checkov-probe'] = {'exit_code': 0}
         if plan is not None:
             failures = evaluate(plan, identity_policies()) + filter_failures(plan)
             save("controls", {"failed": failures, "status": "FAIL" if failures else "PASS", "scope": "static plan and local event fixtures"})
@@ -130,9 +133,9 @@ def main():
             save("rotation-build", json.loads(artifact.read_text()))
         lock = ROOT / "infra/examples/offline/.terraform.lock.hcl"
         save("source", {"provider_lock_sha256": hashlib.sha256(lock.read_bytes()).hexdigest(),
-                        "files": {str(p.relative_to(ROOT)).replace("\\", "/"): hashlib.sha256(p.read_bytes()).hexdigest()
+                        "files": [{"file": str(p.relative_to(ROOT)).replace("\\", "/"), "sha256": hashlib.sha256(p.read_bytes()).hexdigest()}
                                   for folder in ["modules/security-baseline", "infra/checks", "infra/tests"]
-                                  for p in sorted((ROOT / folder).rglob("*")) if p.suffix in {".tf", ".py", ".json"} and "__pycache__" not in p.parts}})
+                                  for p in sorted((ROOT / folder).rglob("*")) if p.suffix in {".tf", ".py", ".json"} and "__pycache__" not in p.parts]})
     except Exception as exc:
         steps["evaluator"] = {"exit_code": 1, "error_type": type(exc).__name__}
         raise
