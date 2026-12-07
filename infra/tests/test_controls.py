@@ -122,6 +122,18 @@ class BaselineTests(unittest.TestCase):
             rule["override_action"] = [{"count": [{}], "none": []}]
         self.mutated("aws_wafv2_web_acl", mutate, "WAF_BLOCK")
 
+    def test_negative_unapproved_count_override(self):
+        def add_count(v):
+            rule = next(r for r in v["rule"] if r["name"] == "AWSManagedRulesCommonRuleSet")
+            overrides = values(rule, "rule_action_override")[0]
+            overrides.append({"name": "CrossSiteScripting_BODY", "action_to_use": copy.deepcopy(overrides[0]["action_to_use"])})
+        self.mutated("aws_wafv2_web_acl", add_count, "WAF_COUNT_ALLOWLIST")
+
+        def allow_instead(v):
+            rule = next(r for r in v["rule"] if r["name"] == "AWSManagedRulesCommonRuleSet")
+            values(rule, "rule_action_override")[0][0]["action_to_use"][0]["allow"] = [{}]
+        self.mutated("aws_wafv2_web_acl", allow_instead, "WAF_COUNT_ALLOWLIST")
+
     def test_negative_region_missing(self):
         plan = copy.deepcopy(self.plan)
         plan["resource_changes"] = [r for r in plan["resource_changes"] if not (r["type"] == "aws_guardduty_detector" and r["change"]["after"]["region"] == "us-west-2")]

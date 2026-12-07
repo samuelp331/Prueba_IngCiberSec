@@ -11,6 +11,8 @@ import re
 import hcl2
 
 ROOT = Path(__file__).resolve().parents[2]
+# Individually justified COUNT overrides (infra/README.md, docs/SUPPRESSIONS.md).
+WAF_COUNT_ALLOWLIST = ("SizeRestrictions_BODY",)
 
 
 def flatten_config(module, prefix=""):
@@ -239,9 +241,15 @@ def evaluate(plan, policies=None):
     require(plan["configuration"]["provider_config"]["aws.edge"]["expressions"]["region"]["constant_value"] == "us-east-1", "EDGE_REGION")
     for a, v in selected("aws_wafv2_web_acl"):
         rules = {r["name"]: r for r in v["rule"]}
-        for name in ["AWSManagedRulesSQLiRuleSet", "AWSManagedRulesKnownBadInputsRuleSet", "AWSManagedRulesCommonRuleSet"]:
+        for name in ["AWSManagedRulesSQLiRuleSet", "AWSManagedRulesKnownBadInputsRuleSet"]:
             rule = rules.get(name, {})
             require(bool(values(rule, "none")) and not any(values(rule, "count")) and not any(values(rule, "rule_action_override")), "WAF_BLOCK", a + "/" + name)
+        common = rules.get("AWSManagedRulesCommonRuleSet", {})
+        group = (common.get("override_action") or [{}])[0]
+        require(bool(group.get("none")) and not group.get("count"), "WAF_BLOCK", a + "/AWSManagedRulesCommonRuleSet")
+        overrides = [o for batch in values(common, "rule_action_override") for o in batch]
+        count_only = all(bool(o["action_to_use"][0].get("count")) and not any(o["action_to_use"][0].get(k) for k in ("allow", "block", "captcha", "challenge")) for o in overrides)
+        require(sorted(o["name"] for o in overrides) == sorted(WAF_COUNT_ALLOWLIST) and count_only, "WAF_COUNT_ALLOWLIST", a)
         rate = values(rules.get("AuthenticationRate", {}), "rate_based_statement")
         rate = rate[0][0] if rate else {}
         require(rate.get("limit") == 1000 and rate.get("evaluation_window_sec") == 300, "AUTH_RATE", a)

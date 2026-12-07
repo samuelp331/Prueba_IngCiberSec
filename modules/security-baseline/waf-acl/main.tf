@@ -68,6 +68,16 @@ resource "aws_wafv2_web_acl" "main" {
       managed_rule_group_statement {
         name        = "AWSManagedRulesCommonRuleSet"
         vendor_name = "AWS"
+        # W-COUNT-01 (2026-12-07, samuelp331): Incidente y AccionIncidente admiten
+        # descripcion de 5000 caracteres; un JSON valido con acentos o escapes \uXXXX supera
+        # el limite de 8 KB de esta regla. Se registra en COUNT y la API valida longitudes
+        # tras autenticar. Las demas reglas del grupo siguen en BLOCK. Ver infra/README.md.
+        rule_action_override {
+          name = "SizeRestrictions_BODY"
+          action_to_use {
+            count {}
+          }
+        }
       }
     }
     visibility_config {
