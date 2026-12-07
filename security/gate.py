@@ -1,5 +1,6 @@
 import hashlib
 import json
+import math
 import re
 import sys
 from datetime import date
@@ -13,21 +14,59 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def read_json(path):
-    return json.loads(Path(path).read_text(encoding="utf-8"))
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                stop("Informe con claves JSON duplicadas.")
+            result[key] = value
+        return result
+    def invalid_constant(value):
+        stop("Informe con numeros JSON no finitos.")
+    return json.loads(Path(path).read_text(encoding="utf-8"),
+                      object_pairs_hook=unique, parse_constant=invalid_constant)
 
 
-def stop(message):
-    raise SystemExit(message)
+class GateFailure(ValueError):
+    def __init__(self, message, code=2):
+        super().__init__(message)
+        self.code = code
+
+
+def stop(message, code=2):
+    raise GateFailure(message, code)
+
+
+def sast_inventory():
+    inventory = set()
+    for folder in ("config", "fleetsec"):
+        for path in (ROOT / folder).rglob("*.py"):
+            if "__pycache__" in path.parts:
+                continue
+            if path.is_symlink() or not path.resolve().is_relative_to(ROOT.resolve()):
+                stop("SAST no admite fuentes enlazadas fuera del inventario.")
+            inventory.add(path.relative_to(ROOT).as_posix())
+    if not inventory:
+        stop("Inventario SAST vacio.")
+    return inventory
 
 
 def sast_gate(report_path):
     report = read_json(report_path)
 
-    if report.get("errors"):
+    if not isinstance(report, dict) or not isinstance(report.get("results"), list):
+        stop("SAST bloqueado: falta una lista explicita de resultados.")
+    if not isinstance(report.get("errors"), list) or report["errors"]:
         stop("SAST bloqueado: Semgrep reportó errores de análisis.")
 
-    if not report.get("paths", {}).get("scanned"):
-        stop("SAST bloqueado: no hay archivos analizados.")
+    scanned = report.get("paths", {}).get("scanned")
+    if not isinstance(scanned, list) or any(not isinstance(p, str) for p in scanned):
+        stop("SAST bloqueado: inventario analizado invalido.")
+    inventory = sast_inventory()
+    if set(scanned) != inventory or len(scanned) != len(set(scanned)):
+        stop("SAST bloqueado: archivos omitidos, inexistentes o duplicados.")
+    if report.get("skipped_rules") != []:
+        stop("SAST bloqueado: reglas omitidas o estado de reglas ausente.")
 
     exceptions = read_json(ROOT / "security/sast-exceptions.json")
 
@@ -66,17 +105,16 @@ def sast_gate(report_path):
         "EXPERIMENT": "LOW",
     }
 
-    for finding in report.get("results", []):
+    for finding in report["results"]:
         raw_severity = finding["extra"]["severity"].upper()
         severity = aliases.get(raw_severity, raw_severity)
 
         if severity not in {"LOW", "MEDIUM", "HIGH", "CRITICAL"}:
             stop(f"Severidad SAST no reconocida: {raw_severity}")
 
-        if severity not in {"HIGH", "CRITICAL"}:
-            continue
-
         relative_path = finding["path"]
+        if relative_path not in inventory:
+            stop("Hallazgo SAST fuera del inventario analizado.")
         source_path = (ROOT / relative_path).resolve()
 
         if not source_path.is_relative_to(ROOT):
@@ -85,6 +123,10 @@ def sast_gate(report_path):
         lines = source_path.read_text(encoding="utf-8").splitlines()
         start = finding["start"]["line"]
         end = finding["end"]["line"]
+        if type(start) is not int or type(end) is not int or not 1 <= start <= end <= len(lines):
+            stop("Rango de lineas SAST invalido.")
+        if severity not in {"HIGH", "CRITICAL"}:
+            continue
         snippet = "\n".join(lines[start - 1:end])
 
         identity = {
@@ -110,7 +152,7 @@ def sast_gate(report_path):
             blocked += 1
 
     if blocked:
-        stop(f"SAST rechazado: {blocked} hallazgos HIGH/CRITICAL.")
+        stop(f"SAST rechazado: {blocked} hallazgos HIGH/CRITICAL.", code=1)
 
     print("SAST aprobado.")
 
@@ -161,6 +203,8 @@ def locked_packages(path):
 
 def sca_gate(report_path):
     report = read_json(report_path)
+    if not isinstance(report, dict) or report.get("SchemaVersion") != 2 or not isinstance(report.get("Results"), list):
+        stop("SCA bloqueado: informe Trivy ausente o invalido.")
 
     runtime_direct = direct_dependencies(ROOT / "requirements.in")
     dev_direct = runtime_direct | direct_dependencies(
@@ -179,9 +223,10 @@ def sca_gate(report_path):
     }
 
     seen = {scope: set() for scope in scopes}
+    seen_targets = set()
     blocked = []
 
-    for result in report.get("Results", []):
+    for result in report["Results"]:
         target = result.get("Target", "").replace("\\", "/")
         scope = next(
             (
@@ -191,12 +236,15 @@ def sca_gate(report_path):
             None,
         )
 
-        if scope is None:
-            continue
+        if scope is None or scope in seen_targets or result.get("Type") != "pip" or result.get("Class") != "lang-pkgs":
+            stop("SCA bloqueado: destino desconocido, duplicado o de otro analizador.")
+        seen_targets.add(scope)
 
         policy = scopes[scope]
 
-        for package in result.get("Packages", []):
+        if not isinstance(result.get("Packages"), list):
+            stop("SCA bloqueado: falta inventario de paquetes.")
+        for package in result["Packages"]:
             seen[scope].add(
                 (
                     canonicalize_name(package["Name"]),
@@ -204,26 +252,34 @@ def sca_gate(report_path):
                 )
             )
 
-        for vulnerability in result.get("Vulnerabilities", []):
+        vulnerabilities = result.get("Vulnerabilities", [])
+        if not isinstance(vulnerabilities, list):
+            stop("SCA bloqueado: lista de vulnerabilidades invalida.")
+        for vulnerability in vulnerabilities:
             package = canonicalize_name(vulnerability["PkgName"])
+            if (package, vulnerability.get("InstalledVersion")) not in policy["expected"]:
+                stop("SCA bloqueado: vulnerabilidad con paquete o relacion desconocida.")
             direct = package in policy["direct"]
             threshold = 8.0 if direct else 9.0
 
-            scores = [
-                float(value["V3Score"])
-                for value in (vulnerability.get("CVSS") or {}).values()
-                if value.get("V3Score") is not None
-            ]
+            ratings = vulnerability.get("CVSS")
+            if not isinstance(ratings, dict):
+                stop("SCA bloqueado: falta CVSSv3.")
+            scores = []
+            for value in ratings.values():
+                if not isinstance(value, dict):
+                    stop("SCA bloqueado: CVSS invalido.")
+                score = value.get("V3Score")
+                if score is not None:
+                    if type(score) not in (int, float) or not math.isfinite(score) or not 0 <= score <= 10:
+                        stop("SCA bloqueado: puntuacion CVSSv3 invalida.")
+                    scores.append(score)
 
             identifier = vulnerability["VulnerabilityID"]
             relation = "directa" if direct else "indirecta"
 
             if not scores:
-                blocked.append(
-                    f"{scope}: {package} {identifier}: "
-                    "sin CVSSv3; requiere revisión."
-                )
-                continue
+                stop("SCA bloqueado: sin CVSSv3; requiere revision.")
 
             if any(score < 0 or score > 10 for score in scores):
                 stop("SCA bloqueado: puntuación CVSSv3 inválida.")
@@ -243,24 +299,31 @@ def sca_gate(report_path):
                 )
 
     for scope, policy in scopes.items():
-        missing = policy["expected"] - seen[scope]
-
-        if missing:
-            blocked.append(
-                f"Cobertura incompleta en {scope}: {sorted(missing)}"
-            )
+        if policy["expected"] != seen[scope]:
+            stop("SCA bloqueado: inventario distinto de los lockfiles.")
+        if not policy["direct"] <= {name for name, _ in policy["expected"]}:
+            stop("SCA bloqueado: dependencia directa sin version bloqueada.")
 
     if blocked:
-        stop("SCA rechazado:\n" + "\n".join(blocked))
+        stop("SCA rechazado:\n" + "\n".join(blocked), code=1)
 
     print("SCA aprobado.")
 
 
-if __name__ == "__main__":
-    if len(sys.argv) != 3 or sys.argv[1] not in {"sast", "sca"}:
-        stop("Uso: python security/gate.py sast|sca reporte.json")
+def main(argv=None):
+    args = sys.argv[1:] if argv is None else argv
+    try:
+        if len(args) != 2 or args[0] not in {"sast", "sca"}:
+            stop("Uso: python security/gate.py sast|sca reporte.json")
+        (sast_gate if args[0] == "sast" else sca_gate)(args[1])
+        return 0
+    except GateFailure as error:
+        print(str(error))
+        return error.code
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        print("Analisis rechazado: evidencia ausente o invalida.")
+        return 2
 
-    if sys.argv[1] == "sast":
-        sast_gate(sys.argv[2])
-    else:
-        sca_gate(sys.argv[2])
+
+if __name__ == "__main__":
+    raise SystemExit(main())
