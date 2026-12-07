@@ -3,6 +3,7 @@ import argparse
 from datetime import date
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import tempfile
@@ -10,7 +11,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def scan_directory(source, output, *, repository=None):
+def scan_directory(source, output, *, repository=None, commit_range=None):
     image = json.loads((ROOT / 'security/tools.json').read_text())['gitleaks']
     with tempfile.TemporaryDirectory(prefix='fleetsec-gitleaks-') as directory:
         private = Path(directory)
@@ -24,7 +25,8 @@ def scan_directory(source, output, *, repository=None):
                    '--report-format', 'json', '--report-path', '/out/raw.json',
                    '--no-banner', '--log-level', 'error', '--max-decode-depth', '2', '--timeout', '180']
         if repository:
-            command += ['--log-opts=HEAD']
+            # Push: todo el historial alcanzable. PR: solo los commits nuevos del rango.
+            command += ['--log-opts=' + (commit_range or 'HEAD')]
         result = subprocess.run(command, capture_output=True, timeout=210)
         # Never print tool stderr: even failed tools may contain scanned material.
         report = private / 'raw.json'
@@ -43,7 +45,8 @@ def scan_directory(source, output, *, repository=None):
                 raise ValueError('Excepcion duplicada o de fecha futura.')
             approved.add(item['fingerprint'])
         active = [f for f in findings if f['Fingerprint'] not in approved]
-        safe = {'complete': True, 'scope': 'history reachable from HEAD' if repository else 'provided snapshot',
+        scope = ('commits ' + commit_range if commit_range else 'history reachable from HEAD') if repository else 'provided snapshot'
+        safe = {'complete': True, 'scope': scope,
                 'tool': image, 'passed': not active, 'documented_false_positives': len(findings) - len(active),
                 'findings': [{'rule': f['RuleID'], 'file': f['File'], 'line': f['StartLine'],
                               'commit': f.get('Commit', ''), 'fingerprint': f['Fingerprint']} for f in active]}
@@ -76,7 +79,11 @@ def main(argv=None):
     parser.add_argument('--staged', action='store_true')
     parser.add_argument('--directory', type=Path)
     parser.add_argument('--output', type=Path, default=ROOT / 'reports/secrets.json')
+    parser.add_argument('--range', dest='commit_range', help='BASE_SHA..HEAD_SHA de un pull request')
     args = parser.parse_args(argv)
+    if args.commit_range and not re.fullmatch(r'[0-9a-f]{40}\.\.[0-9a-f]{40}', args.commit_range):
+        print('Rango de commits invalido.')
+        return 2
     try:
         if args.staged:
             with tempfile.TemporaryDirectory(prefix='fleetsec-index-') as directory:
@@ -84,7 +91,11 @@ def main(argv=None):
                 if not staged_snapshot(path):
                     return 0
                 return scan_directory(path, args.output)
-        return scan_directory(args.directory or ROOT, args.output, repository=None if args.directory else ROOT)
+        if args.commit_range and args.directory:
+            print('--range solo aplica al historial Git.')
+            return 2
+        return scan_directory(args.directory or ROOT, args.output, repository=None if args.directory else ROOT,
+                              commit_range=args.commit_range)
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
         print('Secret scan rechazado: herramienta, inventario o informe invalido.')
         return 2
