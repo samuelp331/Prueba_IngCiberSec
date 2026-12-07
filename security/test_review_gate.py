@@ -95,6 +95,9 @@ class ReviewGateTests(unittest.TestCase):
         payload = protection(POLICY, 15368)
         self.assertTrue(payload['enforce_admins'])
         self.assertEqual(payload['required_pull_request_reviews']['required_approving_review_count'], 2)
+        # GitHub answers 422 when 'contexts' and 'checks' are both present; the check stays bound to its App.
+        self.assertEqual(payload['required_status_checks'],
+                         {'strict': True, 'checks': [{'context': 'security/merge-gate', 'app_id': 15368}]})
         api = Mock()
         api.request.return_value = {'permission': 'read'}
         with self.assertRaises(ValueError):
