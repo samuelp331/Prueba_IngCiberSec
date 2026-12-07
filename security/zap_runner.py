@@ -67,6 +67,9 @@ def build_plan(base, schema, fixture, token):
         "includePaths": ["^" + re.escape(base) + r"/api/.*$"],
     }]
     plan["jobs"][0]["parameters"]["targetUrl"] = base
+    for job in plan['jobs']:
+        if job['type'] == 'report':
+            job['sites'] = [base]
     incident = fixture["fixtures"]["incidentes"][0]
     action = fixture["fixtures"]["acciones"][0]
     payload = {"titulo": "DAST-DEMO-ZAP", "descripcion": "Solicitud ficticia de ZAP"}
@@ -121,11 +124,15 @@ def run_scan():
             environment = dict(os.environ, ZAP_AUTH_HEADER="Authorization",
                                ZAP_AUTH_HEADER_VALUE=f"Bearer {token}", ZAP_AUTH_HEADER_SITE=staging_host(base))
             name = "fleetsec-zap-" + uuid.uuid4().hex
-            command = ["docker", "run", "--rm", "--name", name, "--network", "host",
-                       "--user", f"{os.getuid()}:{os.getgid()}", "-e", "HOME=/tmp",
+            network = os.environ.get("ZAP_DOCKER_NETWORK", "host")
+            if network != "host" and not re.fullmatch(r"container:fleetsec-staging-[0-9a-f]{32}", network):
+                raise ValueError("Red ZAP invalida.")
+            uid, gid = getattr(os, 'getuid', lambda: 1000)(), getattr(os, 'getgid', lambda: 1000)()
+            command = ["docker", "run", "--rm", "--name", name, "--network", network,
+                       "--user", f"{uid}:{gid}", "-e", "HOME=/tmp",
                        "-e", "ZAP_AUTH_HEADER", "-e", "ZAP_AUTH_HEADER_VALUE", "-e", "ZAP_AUTH_HEADER_SITE",
                        "-v", f"{private.resolve()}:/zap/wrk:rw", ZAP_IMAGE,
-                       "zap.sh", "-cmd", "-dir", "/tmp/zap-home", "-autorun", "/zap/wrk/plan.yaml"]
+                       "zap.sh", "-cmd", "-silent", "-dir", "/tmp/zap-home", "-autorun", "/zap/wrk/plan.yaml"]
             # Logs, plan y HAR pueden contener tokens; nunca se publican.
             with (private / "zap.log").open("w", encoding="utf-8") as log:
                 try:
@@ -152,6 +159,8 @@ def run_scan():
         result["errors"] = [f"Fallo de ejecucion DAST ({type(error).__name__})."]
     result["commit"] = os.environ["STAGING_COMMIT"]
     result["image"] = ZAP_IMAGE
+    if os.environ.get("FLEETSEC_IMAGE_ID"):
+        result["application_image_id"] = os.environ["FLEETSEC_IMAGE_ID"]
     output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     save_report(output.with_name("coverage.json"), result["coverage"], commit=result["commit"])
     write_safe_html(output.with_suffix(".html"), result)

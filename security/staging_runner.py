@@ -131,7 +131,7 @@ def main():
     args = parser.parse_args()
     try:
         if args.command == "prepare":
-            commit = os.environ["GITHUB_SHA"]
+            commit = os.environ.get("SOURCE_SHA") or os.environ["GITHUB_SHA"]
             checkout = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
             if checkout != commit:
                 raise ValueError("El checkout no corresponde a GITHUB_SHA.")
@@ -139,6 +139,8 @@ def main():
         else:
             result = verify(os.environ["STAGING_URL"], os.environ["STAGING_COMMIT"],
                             os.environ["STAGING_DAST_USERNAME"], os.environ["STAGING_DAST_PASSWORD"])
+            if os.environ.get("FLEETSEC_IMAGE_ID"):
+                result["image_id"] = os.environ["FLEETSEC_IMAGE_ID"]
             output = Path("reports/staging.json")
             output.parent.mkdir(exist_ok=True)
             output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
