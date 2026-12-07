@@ -27,6 +27,18 @@ class StagingRunnerTests(unittest.TestCase):
             self.assertTrue(Path(one["STAGING_DB_PATH"]).is_relative_to(directory))
             self.assertFalse(Path(one["STAGING_DB_PATH"]).exists())
 
+    def test_dast_credential_prefers_repository_secret(self):
+        with tempfile.TemporaryDirectory() as directory:
+            secret = "s" * 40
+            values = prepare_environment(directory, "a" * 40, secret)
+            self.assertEqual((values["STAGING_DAST_PASSWORD"], values["STAGING_DAST_CREDENTIAL_SOURCE"]), (secret, "github-secret"))
+            fallback = prepare_environment(directory, "a" * 40, "")
+            self.assertEqual(fallback["STAGING_DAST_CREDENTIAL_SOURCE"], "ephemeral")
+            self.assertGreaterEqual(len(fallback["STAGING_DAST_PASSWORD"]), 32)
+            for invalid in ("short", "x" * 40 + "\n"):
+                with self.assertRaises(ValueError):
+                    prepare_environment(directory, "a" * 40, invalid)
+
     def test_verification_produces_sanitized_evidence(self):
         with patch("security.staging_runner.request_json", side_effect=self.responses()):
             result = verify("http://127.0.0.1:8000", "a" * 40, "dast-analista", "unused")
