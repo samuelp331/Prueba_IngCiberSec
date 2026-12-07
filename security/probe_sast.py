@@ -26,7 +26,9 @@ def probe():
             if ci_scan.scan('sast') != 1:
                 raise ValueError('Un comentario inline eludio SAST.')
             (root / '.semgrepignore').write_text('config/probe.py\n')
-            if ci_scan.scan('sast') != 2:
+            # Semgrep may ignore .semgrepignore for explicit targets (exit 1: finding blocked)
+            # or honour it (exit 2: inventory mismatch). Both block; only approval is a bypass.
+            if ci_scan.scan('sast') not in (1, 2):
                 raise ValueError('Una exclusion de archivo eludio el inventario SAST.')
             path.unlink()
             if ci_scan.scan('sast') != 0:
