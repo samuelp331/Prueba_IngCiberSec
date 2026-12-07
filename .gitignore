@@ -20,3 +20,4 @@ calculadora/
 *.tfplan
 infra/.build/
 infra/.work/
+.security-cache/
