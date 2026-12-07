@@ -1,0 +1,32 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-9.2.0, pluggy-1.7.0 -- /home/user/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /home/user/entregable-02-vapt
+collecting ... collected 24 items
+
+tests/test_v01_sqli.py::test_injection_payload_is_rejected PASSED        [  4%]
+tests/test_v01_sqli.py::test_legitimate_search_works PASSED              [  8%]
+tests/test_v02_jwt.py::test_alg_none_token_is_rejected PASSED            [ 12%]
+tests/test_v02_jwt.py::test_legitimate_admin_token_works PASSED          [ 16%]
+tests/test_v02_jwt.py::test_legitimate_user_cannot_reach_admin PASSED    [ 20%]
+tests/test_v03_ssrf.py::test_internal_fetch_is_blocked PASSED            [ 25%]
+tests/test_v03_ssrf.py::test_metadata_ip_is_blocked PASSED               [ 29%]
+tests/test_v03_ssrf.py::test_file_scheme_is_blocked PASSED               [ 33%]
+tests/test_v03_ssrf.py::test_public_host_is_allowed PASSED               [ 37%]
+tests/test_v04_xxe.py::test_xxe_payload_is_rejected PASSED               [ 41%]
+tests/test_v04_xxe.py::test_legitimate_xml_is_parsed PASSED              [ 45%]
+tests/test_v05_mass_assignment.py::test_role_escalation_is_ignored PASSED [ 50%]
+tests/test_v05_mass_assignment.py::test_allowlisted_field_updates PASSED [ 54%]
+tests/test_v06_path_traversal.py::test_traversal_is_blocked PASSED       [ 58%]
+tests/test_v06_path_traversal.py::test_legitimate_download_works PASSED  [ 62%]
+tests/test_v07_rate_limit.py::test_brute_force_is_throttled PASSED       [ 66%]
+tests/test_v07_rate_limit.py::test_legitimate_login_works PASSED         [ 70%]
+tests/test_v08_pii_logging.py::test_redactor_strips_all_pii_types PASSED [ 75%]
+tests/test_v08_pii_logging.py::test_support_endpoint_does_not_write_clear_pii PASSED [ 79%]
+tests/test_v09_idor.py::test_cross_user_access_is_blocked PASSED         [ 83%]
+tests/test_v09_idor.py::test_owner_access_works PASSED                   [ 87%]
+tests/test_v10_hardcoded_creds.py::test_config_does_not_use_hardcoded_secret_in_secure_mode PASSED [ 91%]
+tests/test_v10_hardcoded_creds.py::test_token_forged_with_leaked_secret_is_rejected PASSED [ 95%]
+tests/test_v10_hardcoded_creds.py::test_integration_reads_from_environment PASSED [100%]
+
+============================== 24 passed in 0.27s ==============================
