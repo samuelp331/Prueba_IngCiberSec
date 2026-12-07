@@ -127,6 +127,13 @@ class BaselineTests(unittest.TestCase):
         plan["resource_changes"] = [r for r in plan["resource_changes"] if not (r["type"] == "aws_guardduty_detector" and r["change"]["after"]["region"] == "us-west-2")]
         self.assertIn("REGIONAL_COVERAGE", {f["control"] for f in evaluate(plan)})
 
+    def test_negative_malware_protection_missing(self):
+        plan = copy.deepcopy(self.plan)
+        plan["resource_changes"] = [r for r in plan["resource_changes"] if not (
+            r["type"] == "aws_guardduty_detector_feature" and r["change"]["after"]["name"] == "EBS_MALWARE_PROTECTION"
+            and r["change"]["after"]["region"] == "us-west-2")]
+        self.assertIn("MALWARE_PROTECTION", {f["control"] for f in evaluate(plan)})
+
     def test_negative_root_access_key_rule_missing(self):
         plan = copy.deepcopy(self.plan)
         plan["resource_changes"] = [r for r in plan["resource_changes"] if not (

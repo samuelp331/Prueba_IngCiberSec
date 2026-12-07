@@ -197,8 +197,13 @@ def evaluate(plan, policies=None):
         require({v["region"] for _, v in selected(kind)} == expected, "REGIONAL_COVERAGE", kind)
     for a, v in selected("aws_guardduty_detector"):
         require(v["enable"], "GUARDDUTY_ENABLED", a)
+    features = {(v["region"], v["name"]) for _, v in selected("aws_guardduty_detector_feature") if v["status"] == "ENABLED"}
     for a, v in selected("aws_guardduty_detector_feature"):
-        require(v["name"] == "S3_DATA_EVENTS" and v["status"] == "ENABLED", "S3_PROTECTION", a)
+        require(v["status"] == "ENABLED", "GUARDDUTY_FEATURE", a)
+    for region in expected:
+        require((region, "S3_DATA_EVENTS") in features, "S3_PROTECTION", region)
+        require((region, "EBS_MALWARE_PROTECTION") in features, "MALWARE_PROTECTION", region)
+    require(bool(selected("aws_guardduty_malware_protection_plan")), "MALWARE_PROTECTION", "s3-uploads")
     for a, v in selected("aws_config_configuration_recorder_status"):
         require(v["is_enabled"], "CONFIG_ENABLED", a)
     home = root_call["region"]["constant_value"]

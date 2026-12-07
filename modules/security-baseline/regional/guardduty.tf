@@ -10,6 +10,14 @@ resource "aws_guardduty_detector_feature" "s3" {
   name        = "S3_DATA_EVENTS"
   status      = "ENABLED"
 }
+# Malware Protection for EC2 (EBS) is enabled in every region as an account guardrail;
+# Malware Protection for S3 covers the uploads bucket in guardduty.tf.
+resource "aws_guardduty_detector_feature" "malware" {
+  region      = var.region
+  detector_id = aws_guardduty_detector.main.id
+  name        = "EBS_MALWARE_PROTECTION"
+  status      = "ENABLED"
+}
 resource "aws_cloudwatch_event_rule" "guardduty" {
   region        = var.region
   name          = "${var.name}-guardduty-high-critical"
