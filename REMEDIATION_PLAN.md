@@ -55,17 +55,19 @@ El código ya auditado se versiona en commits lógicos antes de modificarlo.
 
 | ID | Requisito | Cambio | Archivos | Verificación | Commit |
 |---|---|---|---|---|---|
-| [ ] R30 | E01-A5 | SBOM (fs e imagen) solo si el gate aprueba | `security/ci_scan.py`, `security/container_scan.py` | `ci_scan.py sca` y `container_scan.py` | `fix(sbom): generate sboms only after passing gates` |
-| [ ] R31 | E01-A5 | Artifacts de SBOM separados y solo `if: success()` | `.github/workflows/test_build.yaml`, test | YAML y unittest | `ci(sbom): publish sbom artifacts only on successful builds` |
-| [ ] R32 | E01-B4 | Requests ZAP a `/api/token/` y `/api/token/refresh/` (11/11) | `security/zap_runner.py`, `security/staging_runner.py`, tests | unittest | `feat(dast): exercise token endpoints for full openapi coverage` |
-| [ ] R33 | E01-B2 | Credencial DAST leída de un GitHub Secret, con respaldo efímero | `security/staging_runner.py`, test | unittest | `feat(dast): read dast credential from github secret when present` |
-| [ ] R34 | E01-B2 | Pasar `secrets.STAGING_DAST_PASSWORD` al job | `.github/workflows/test_build.yaml` | YAML | `ci(dast): provide dast credential from repository secret` |
-| [ ] R35 | E01-D3 | Gitleaks incremental en PR (rango base..head) | `security/secrets_scan.py`, test | unittest | `perf(secrets-scan): scan only pull request commits on pr events` |
-| [ ] R36 | E01-D3 | Pasar el rango del PR al job de secretos | `.github/workflows/test_build.yaml` | YAML | `perf(pipeline): pass pull request range to incremental secret scan` |
-| [ ] R37 | E01-D2 | Job IaC limitado a 15 minutos | `.github/workflows/iac.yaml` | YAML | `ci(iac): cap infrastructure validation at 15 minutes` |
-| [ ] R38 | E01-C4 | `.pre-commit-config.yaml` como alternativa estándar | `.pre-commit-config.yaml` | YAML | `chore(secrets-scan): add pre-commit framework configuration` |
-| [ ] R39 | E01-A3 | Regla Semgrep DRF: sin `AllowAny` ni autenticación vacía | `security/semgrep/` | `semgrep --test`, SAST | `test(sast): add drf rule against anonymous api views` |
-| [ ] R40 | E01-A2 | Responsable humano en las excepciones de secretos | `security/secret-exceptions.json` | `secrets_scan.py` | `fix(secrets-scan): assign accountable reviewer to exceptions` |
+| [x] R30 | E01-A5 | SBOM (fs e imagen) solo si el gate aprueba | `security/ci_scan.py`, `security/container_scan.py` | `ci_scan.py sca` y `container_scan.py` | `fix(sbom): generate sboms only after passing gates` |
+| [x] R31 | E01-A5 | Artifacts de SBOM separados y solo `if: success()` | `.github/workflows/test_build.yaml`, test | YAML y unittest | `ci(sbom): publish sbom artifacts only on successful builds` |
+| [x] R32 | E01-B4 | Requests ZAP a `/api/token/` y `/api/token/refresh/` (11/11) | `security/zap_runner.py`, `security/staging_runner.py`, tests | unittest | `feat(dast): exercise token endpoints for full openapi coverage` |
+| [x] R33 | E01-B2 | Credencial DAST leída de un GitHub Secret, con respaldo efímero | `security/staging_runner.py`, test | unittest | `feat(dast): read dast credential from github secret when present` |
+| [x] R34 | E01-B2 | Pasar `secrets.STAGING_DAST_PASSWORD` al job | `.github/workflows/test_build.yaml` | YAML | `ci(dast): provide dast credential from repository secret` |
+| [x] R35 | E01-D3 | Gitleaks incremental en PR (rango base..head) | `security/secrets_scan.py`, test | unittest | `perf(secrets-scan): scan only pull request commits on pr events` |
+| [x] R36 | E01-D3 | Pasar el rango del PR al job de secretos | `.github/workflows/test_build.yaml` | YAML | `perf(pipeline): pass pull request range to incremental secret scan` |
+| [x] R37 | E01-D2 | Job IaC limitado a 15 minutos | `.github/workflows/iac.yaml` | YAML | `ci(iac): cap infrastructure validation at 15 minutes` |
+| [x] R38 | E01-C4 | `.pre-commit-config.yaml` como alternativa estándar | `.pre-commit-config.yaml` | YAML | `chore(secrets-scan): add pre-commit framework configuration` |
+| [x] R39 | E01-A3 | Regla Semgrep DRF: sin `AllowAny` ni autenticación vacía | `security/semgrep/` | `semgrep --test`, SAST | `test(sast): add drf rule against anonymous api views` |
+| [x] R40 | E01-A2 | Responsable humano en las excepciones de secretos | `security/secret-exceptions.json` | `secrets_scan.py` | `fix(secrets-scan): assign accountable reviewer to exceptions` |
+
+Commits adicionales surgidos al verificar: `ci(break-glass): fail when the trusted sha cannot be resolved` (SC2155 detectado por actionlint) y `test(sast): accept blocked outcome when semgrepignore is ignored` (el probe esperaba solo exit 2; Semgrep fijado escanea igualmente el archivo y lo bloquea con exit 1).
 
 ## D. Documentación
 
