@@ -2,24 +2,32 @@
 
 ## Ejecucion
 
-Tras un push a main o una ejecucion manual sobre main:
+El DAST corre en el job `container` ("Container and DAST") de `test_build.yaml`
+en cada push, en cada pull request hacia main o develop y en ejecuciones manuales.
+Va en paralelo con tests, SAST, SCA, secretos e IaC:
 
-1. `quality` debe aprobar.
-2. El job `staging` prepara la base temporal, el usuario Analista y verifica el SHA.
-3. Descarga ZAP desde GHCR usando el digest fijado en `security/zap_runner.py`.
-4. Obtiene un JWT nuevo, valida la identidad y el contrato OpenAPI servido.
-5. Ejecuta el plan Automation Framework de `security/zap/automation.yaml`.
-6. Procesa Issues MEDIUM, aplica el gate y publica el resumen saneado.
-7. Detiene staging aunque el analisis falle.
+1. Construye la imagen y la escanea con Trivy. CRITICAL bloquea antes del DAST.
+2. `staging_runner.py prepare` genera la configuracion enmascarada del staging
+   efimero. La credencial DAST sale del secret `STAGING_DAST_PASSWORD`; si el
+   secret no existe, se usa una clave efimera aleatoria.
+3. `staging_container.py start` arranca la **misma imagen escaneada** en un
+   contenedor aislado.
+4. `staging_runner.py verify` comprueba el SHA desplegado, el JWT y el contrato
+   OpenAPI servido.
+5. Descarga ZAP desde GHCR usando el digest fijado en `security/zap_runner.py`.
+6. Ejecuta el plan Automation Framework de `security/zap/automation.yaml`.
+7. `security/zap/gate.py` aplica el gate y publica el resumen saneado.
+8. Detiene el staging aunque el analisis falle.
 
-No hay pasos manuales por ejecucion ni secretos nuevos que configurar. GitHub
-Issues debe estar habilitado en el repositorio y la politica de la organizacion
-debe permitir `issues: write` al GITHUB_TOKEN. No se usa un PAT. La imagen se
-verifico contra el manifiesto oficial `ghcr.io/zaproxy/zaproxy:stable`; el workflow
-ejecuta el digest, no la etiqueta mutable.
+Los Issues MEDIUM no se crean desde este job, que solo tiene `contents: read`. Los
+crea el workflow de confianza `security_review.yaml` (`workflow_run`), que es el
+unico con `issues: write` y procesa el artefacto saneado `dast.json`. No se usa
+un PAT. GitHub Issues debe estar habilitado. La imagen ZAP se verifico contra el
+manifiesto oficial `ghcr.io/zaproxy/zaproxy:stable`; el workflow ejecuta el
+digest, no la etiqueta mutable.
 
-El analisis solo se ejecuta en main, no en pull requests. La concurrencia del job
-serializa los escaneos de la misma rama para evitar carreras al crear Issues.
+La concurrencia por evento y ref cancela las ejecuciones obsoletas de la misma
+rama.
 
 ## Plan y autenticacion
 
@@ -30,14 +38,16 @@ El JWT se aplica a las solicitudes con Authorization Bearer. La identidad se
 comprueba antes y despues del analisis.
 
 El contenedor usa `--network host` en Ubuntu para alcanzar el loopback del runner.
-No se expone un puerto publico. Las credenciales solo se pasan al contenedor ZAP;
-GITHUB_TOKEN solo esta disponible en el paso de Issues.
+No se expone un puerto publico. El secret `STAGING_DAST_PASSWORD` solo llega al
+paso de preparacion, que lo enmascara antes de exportarlo. Es la unica referencia
+`${{ secrets.* }}` del workflow, y un test lo verifica.
 
 El escaneo tiene un timeout externo de 12 minutos, inferior a los 15 minutos de
 vida del access token. Una ejecucion incompleta o con errores/advertencias del
 Automation Framework bloquea, aunque no se hayan encontrado vulnerabilidades.
-Si el plan crece y requiere mas tiempo, implementar renovacion JWT antes de
-aumentar el timeout. El job completo dispone de 30 minutos.
+El plan tambien ejercita `POST /api/token/refresh/`. Aun asi, si el plan crece,
+revisar la vida del token antes de aumentar el timeout. El job completo esta
+limitado a 15 minutos (`timeout-minutes: 15`).
 
 La politica activa usa fuerza Low y umbral Medium con dos hilos por host. Esto
 reduce la carga en la instancia SQLite de prueba; no representa una auditoria
@@ -59,17 +69,23 @@ corresponde a `/api/incidentes/{id}/`. Repeticiones, 401, 403, 404 y 500 no suma
 Se exporta el trafico despues de las solicitudes validas y antes de los ataques,
 para que las respuestas a payloads de ataque no inflen la cobertura.
 
-El contrato actual tiene 11 operaciones. Las solicitudes de prueba cubren 9
-operaciones protegidas (81,82 %). Las dos operaciones de emision/renovacion de
-tokens permanecen en el denominador y pueden figurar como pendientes: obtener
-un JWT fuera de ZAP no cuenta como cobertura de ZAP. Al ampliar la API, ampliar
-tambien las solicitudes de `build_plan`; no reducir el denominador.
+El contrato actual tiene 11 operaciones y el plan las cubre todas (11/11,
+100 %):
+
+- Las 9 operaciones protegidas, con Bearer JWT.
+- `POST /api/token/`, con la credencial DAST.
+- `POST /api/token/refresh/`, con el refresh token emitido en la preparacion.
+
+Las peticiones de token se hacen dentro de ZAP y quedan en el HAR. Un JWT
+obtenido fuera de ZAP no cuenta como cobertura. Si la API crece, amplia tambien
+las solicitudes de `build_plan`; no reduzcas el denominador.
 
 ## Gate e Issues
 
 - Cobertura menor del 80 %: bloquea.
 - HIGH o CRITICAL: bloquea.
-- MEDIUM: crea o actualiza una Issue con etiqueta `security/medium`.
+- MEDIUM: el workflow de confianza crea o actualiza una Issue con la etiqueta
+  `security/medium`.
 - Sin informe, HAR invalido, identidad incorrecta, timeout o error de ZAP: bloquea.
 - Un error al registrar Issues tambien falla el job.
 
@@ -85,7 +101,7 @@ cuando coexisten con HIGH.
 
 ## Evidencia
 
-El artefacto `dast-<SHA>` contiene `reports/dast.json`: revision, imagen, resultado,
+El artefacto `container-dast-<run_id>-<intento>` contiene `reports/dast.json`: revision, imagen, resultado,
 operaciones cubiertas/pendientes y hallazgos agrupados con enlaces a sus reglas.
 No publica cabeceras, query strings, cuerpos, payloads ni evidencias reflejadas.
 
@@ -108,7 +124,10 @@ Validacion local del 5 de diciembre de 2026: se ejecuto la imagen fijada contra
 una copia temporal de FleetSec dentro de Docker. ZAP termino correctamente,
 con JWT valido al finalizar y cobertura de 9/11 operaciones (81,82 %). No hubo
 HIGH, CRITICAL ni MEDIUM; se registraron hallazgos LOW e informativos. Esta
-prueba no sustituye la primera ejecucion del workflow en GitHub.
+prueba no sustituye la primera ejecucion del workflow en GitHub. Fue anterior
+a anadir las peticiones de token al plan. La cobertura 11/11 esta verificada por
+`security/test_zap.py` (`test_token_endpoints_complete_openapi_coverage`) y queda
+pendiente de evidencia en un run real.
 
 Fuentes del plan:
 - https://www.zaproxy.org/docs/desktop/addons/automation-framework/
