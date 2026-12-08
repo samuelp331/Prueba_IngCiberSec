@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+app.db
+evidence/*.log
+.env
+report/vapt_report.html
