@@ -37,5 +37,5 @@ falsepositives:
   - Contenido legítimo que contenga estas cadenas en parámetros (poco frecuente).
 level: high
 tags:
-  - attack.initial_access
+  - attack.initial-access
   - attack.t1190

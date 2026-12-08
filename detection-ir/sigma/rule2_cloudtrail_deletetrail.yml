@@ -7,7 +7,10 @@ description: >
   regla dispara tanto si la acción tiene éxito como si es denegada (p. ej.
   bloqueada por una SCP, como en T+01:45 DeleteTrail — BLOQUEADO por SCP).
 references:
-  - https://attack.mitre.org/techniques/T1562/008/
+  # ATT&CK v20 dividió Defense Evasion: T1562.008 (v14, usado en IR_REPORT.md) es hoy T1685.002
+  # "Disable or Modify Cloud Log" bajo la táctica Defense Impairment (TA0112).
+  - https://attack.mitre.org/techniques/T1685/002/
+  - https://attack.mitre.org/versions/v14/techniques/T1562/008/
 author: Samuel Posada
 date: 2026/12/07
 logsource:
@@ -34,5 +37,5 @@ falsepositives:
     (debe existir ticket de cambio asociado).
 level: critical
 tags:
-  - attack.defense_evasion
-  - attack.t1562.008
+  - attack.defense-impairment
+  - attack.t1685.002

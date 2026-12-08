@@ -45,6 +45,6 @@ falsepositives:
     (debería usar roles, no adjuntar políticas a usuarios).
 level: high
 tags:
-  - attack.privilege_escalation
+  - attack.privilege-escalation
   - attack.persistence
   - attack.t1098

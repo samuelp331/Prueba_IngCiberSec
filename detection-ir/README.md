@@ -28,6 +28,10 @@ Artefactos de IR producidos sobre el escenario de breach activo de FleetSec
 | `sigma/rule3_app_sqli.yml` | Patrones SQLi en query params | high |
 | `sigma/rule4_s3_bulk_getobject.yml` | S3 bulk GetObject (>100 / 5 min) | high |
 
+Las etiquetas ATT&CK de las reglas siguen la versión vigente que valida `sigma check`
+(ATT&CK v20.1). El mapeo de `IR_REPORT.md` §5 usa v14; la única diferencia que afecta a
+estas reglas es T1562.008 (Defense Evasion, v14), hoy T1685.002 (Defense Impairment).
+
 ## Regenerar el PDF
 
 ```bash
