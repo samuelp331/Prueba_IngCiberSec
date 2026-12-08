@@ -1,0 +1,10 @@
+# sigma-cli 4.1.2 | pySigma 2.4.0 | backend-splunk 3.1.0 | ATT&CK data v20.1 | 2026-12-08T04:39:12Z
+$ sigma check detection-ir/sigma/
+Parsing Sigma rules
+Checking Sigma rules
+
+=== Summary ===
+Found 0 errors, 0 condition errors and 0 issues.
+No rule errors found.
+No condition errors found.
+No validation issues found.
