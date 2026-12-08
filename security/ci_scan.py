@@ -48,7 +48,8 @@ def scan(kind):
                         '--no-rewrite-rule-ids', '--disable-nosem', '--strict', '--metrics=off',
                         '--json', '--output', '/out/report.json', 'config', 'fleetsec']
         else:
-            for name, file in [('runtime', 'requirements.txt'), ('development', 'requirements-dev.txt')]:
+            for name, file in [('runtime', 'requirements.txt'), ('development', 'requirements-dev.txt'),
+                               ('vapt', 'vapt/requirements.txt')]:
                 destination = private / name
                 destination.mkdir()
                 shutil.copyfile(ROOT / file, destination / 'requirements.txt')
@@ -80,15 +81,21 @@ def scan(kind):
                     'Vulnerabilities': [{k: v[k] for k in ('PkgName', 'InstalledVersion', 'VulnerabilityID', 'CVSS')}
                                         for v in row.get('Vulnerabilities', [])]})
             # The runtime SBOM is produced only for a build that passed the SCA gate.
-            path = output / 'sbom.cdx.json'
-            for stale in (path, path.with_suffix('.provenance.json')):
-                stale.unlink(missing_ok=True)
+            # One SBOM per deployable: the FleetSec API and the VAPT demo app (Entregable 02).
+            sboms = [('runtime', 'sbom.cdx.json', ROOT / 'requirements.txt'),
+                     ('vapt', 'vapt-sbom.cdx.json', ROOT / 'vapt/requirements.txt')]
+            for _, filename, _ in sboms:
+                path = output / filename
+                for stale in (path, path.with_suffix('.provenance.json')):
+                    stale.unlink(missing_ok=True)
             if code == 0:
-                sbom_command = ['docker', 'run', '--rm', '-v', str(private) + ':/out', image,
-                                'fs', '--format', 'cyclonedx', '--output', '/out/sbom.cdx.json', '/out/runtime']
-                subprocess.run(sbom_command, check=True, capture_output=True, timeout=120)
-                shutil.copyfile(private / 'sbom.cdx.json', path)
-                attest(path, os.environ.get('SOURCE_SHA') or os.environ['GITHUB_SHA'])
+                for folder, filename, requirements in sboms:
+                    path = output / filename
+                    sbom_command = ['docker', 'run', '--rm', '-v', str(private) + ':/out', image,
+                                    'fs', '--format', 'cyclonedx', '--output', '/out/' + filename, '/out/' + folder]
+                    subprocess.run(sbom_command, check=True, capture_output=True, timeout=120)
+                    shutil.copyfile(private / filename, path)
+                    attest(path, os.environ.get('SOURCE_SHA') or os.environ['GITHUB_SHA'], requirements=requirements)
         (output / f'{kind}.json').write_text(json.dumps(safe, indent=2) + '\n', encoding='utf-8')
         return code
 

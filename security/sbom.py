@@ -41,17 +41,19 @@ def validate(sbom, expected, *, image=False):
     return len(packages)
 
 
-def attest(path, commit, *, image_id=None):
+def attest(path, commit, *, image_id=None, requirements=None):
     if not re.fullmatch(r'[0-9a-f]{40}', commit):
         raise ValueError('SHA de origen invalido.')
     if image_id is not None and not re.fullmatch(r'sha256:[0-9a-f]{64}', image_id):
         raise ValueError('Digest de imagen invalido.')
     path = Path(path)
     sbom = json.loads(path.read_text(encoding='utf-8'))
-    expected = locked_packages(ROOT / 'requirements.txt')
+    requirements = Path(requirements or ROOT / 'requirements.txt')
+    expected = locked_packages(requirements)
     count = validate(sbom, expected, image=image_id is not None)
     proof = {'commit': commit, 'image_id': image_id, 'python_packages': count,
-             'requirements_sha256': hashlib.sha256((ROOT / 'requirements.txt').read_bytes()).hexdigest(),
+             'requirements': requirements.resolve().relative_to(ROOT.resolve()).as_posix(),
+             'requirements_sha256': hashlib.sha256(requirements.read_bytes()).hexdigest(),
              'sbom_sha256': hashlib.sha256(path.read_bytes()).hexdigest(), 'schema_valid': True}
     path.with_suffix('.provenance.json').write_text(json.dumps(proof, indent=2) + '\n', encoding='utf-8')
     return proof

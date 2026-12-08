@@ -220,6 +220,12 @@ def sca_gate(report_path):
             "direct": dev_direct,
             "expected": locked_packages(ROOT / "requirements-dev.txt"),
         },
+        # Entregable 02: la app VAPT es vulnerable a proposito en su codigo, no en sus
+        # dependencias; su lockfile se somete a los mismos umbrales que la app principal.
+        "vapt/requirements.txt": {
+            "direct": direct_dependencies(ROOT / "vapt/requirements.in"),
+            "expected": locked_packages(ROOT / "vapt/requirements.txt"),
+        },
     }
 
     seen = {scope: set() for scope in scopes}
