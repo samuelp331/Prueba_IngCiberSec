@@ -26,6 +26,7 @@ jobs:
           cache-dependency-path: |
             infra/checkov-requirements.txt
             infra/rotation-requirements.txt
+            detection-ir/requirements.txt
       - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
         with:
           terraform_version: "1.13.5"
@@ -39,6 +40,20 @@ jobs:
         run: |
           export PATH="$PWD/.iac-tools/checkov/bin:$PATH"
           python infra/evaluate.py
+      # Entregable 04: Terraform del Threat Intel Set y reglas Sigma.
+      - name: Checkov on the GuardDuty threat intel set
+        # Fails on any finding without a documented skip (docs/SUPPRESSIONS.md); JSON kept as evidence.
+        run: |
+          checkov=.iac-tools/checkov/bin/checkov
+          "$checkov" -d detection-ir/threat-intel --framework terraform --skip-download --compact
+          "$checkov" -d detection-ir/threat-intel --framework terraform --skip-download --quiet \
+            --output json > reports/iac/checkov-threat-intel.json
+      - name: Validate Sigma rules against pinned ATT&CK
+        run: |
+          python -m venv .sigma-venv
+          .sigma-venv/bin/python -m pip install --require-hashes -r detection-ir/requirements.txt
+          .sigma-venv/bin/python detection-ir/check_sigma.py | tee reports/iac/sigma.txt
+        shell: bash
       - name: Publish sanitized evidence only
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -57,5 +72,7 @@ jobs:
             reports/iac/rotation-build.json
             reports/iac/source.json
             reports/iac/result.json
+            reports/iac/checkov-threat-intel.json
+            reports/iac/sigma.txt
           retention-days: 14
           if-no-files-found: error
