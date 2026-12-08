@@ -1,0 +1,34 @@
+title: S3 Bulk GetObject From Single IAM Principal (Possible Data Exfiltration)
+id: 7f3b1c20-1a2b-4c3d-9e10-aa11bb22cc04
+status: experimental
+description: >
+  Regla de umbral: más de 100 llamadas s3:GetObject en 5 minutos desde el mismo
+  principal IAM contra el mismo bucket. Indica recolección masiva / staging previo
+  a exfiltración. En este incidente: T+00:35, 387 GetObject en 8 min sobre
+  fleetpay-prod-drivers (45.7 GB). Requiere tener habilitados los Data Events de
+  S3 en CloudTrail.
+references:
+  - https://attack.mitre.org/techniques/T1530/
+author: Samuel Posada
+date: 2026/12/07
+logsource:
+  product: aws
+  service: cloudtrail
+detection:
+  selection:
+    eventSource: s3.amazonaws.com
+    eventName: GetObject
+  timeframe: 5m
+  condition: selection | count() by userIdentity.arn, requestParameters.bucketName > 100
+fields:
+  - userIdentity.arn
+  - requestParameters.bucketName
+  - sourceIPAddress
+falsepositives:
+  - Trabajos batch/ETL o backups legítimos (deben correr bajo roles dedicados y
+    estar en allowlist por ARN de principal).
+level: high
+tags:
+  - attack.collection
+  - attack.exfiltration
+  - attack.t1530
