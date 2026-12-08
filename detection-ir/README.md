@@ -2,7 +2,7 @@
 
 Artefactos de IR producidos sobre el escenario de breach activo de FleetSec
 (detectado a T+02:00 UTC). El informe maestro es **[`IR_REPORT.md`](IR_REPORT.md)**
-(también en PDF: [`report/IR_REPORT.pdf`](report/IR_REPORT.pdf)).
+(también en PDF: [`IR_REPORT.pdf`](../IR_REPORT.pdf), en la raíz del repositorio).
 
 ## Contenido
 

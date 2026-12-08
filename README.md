@@ -93,7 +93,7 @@ El reporte completo está en `report/VAPT_REPORT.pdf`.
 python -c "import yaml,glob; [yaml.safe_load(open(f)) for f in glob.glob('detection-ir/sigma/*.yml')]"
 ```
 
-El informe de incidente está en `detection-ir/report/IR_REPORT.pdf`; el playbook
+El informe de incidente está en `IR_REPORT.pdf` (raíz del repositorio); el playbook
 de contención en `detection-ir/playbook/containment_playbook.md`.
 
 ### 1.4 Pipeline de seguridad (E01)
