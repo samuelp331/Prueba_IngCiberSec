@@ -1,0 +1,50 @@
+title: IAM AdministratorAccess Attached to User Outside Business Hours
+id: 7f3b1c20-1a2b-4c3d-9e10-aa11bb22cc01
+status: experimental
+description: >
+  Detecta la adjunción de una política administrativa (AdministratorAccess /
+  IAMFullAccess) a un usuario IAM entre las 00:00 y 06:00 UTC. Una escalada de
+  privilegios legítima rara vez ocurre fuera de horario laboral; en este
+  incidente corresponde a T+00:22 (AttachUserPolicy AdministratorAccess sobre
+  svc-monitoring).
+references:
+  - https://attack.mitre.org/techniques/T1098/
+  - https://docs.aws.amazon.com/IAM/latest/APIReference/API_AttachUserPolicy.html
+author: Samuel Posada
+date: 2026/12/07
+logsource:
+  product: aws
+  service: cloudtrail
+detection:
+  selection_action:
+    eventSource: iam.amazonaws.com
+    eventName: AttachUserPolicy
+  selection_policy:
+    requestParameters.policyArn|endswith:
+      - ':policy/AdministratorAccess'
+      - ':policy/IAMFullAccess'
+      - ':policy/PowerUserAccess'
+  selection_offhours:
+    # eventHour = hora UTC (0-23) derivada de eventTime por el SIEM/pipeline.
+    # En Splunk: eval eventHour=strftime(_time,"%H"). En Elastic: runtime field.
+    eventHour:
+      - 0
+      - 1
+      - 2
+      - 3
+      - 4
+      - 5
+  condition: selection_action and selection_policy and selection_offhours
+fields:
+  - userIdentity.arn
+  - requestParameters.userName
+  - requestParameters.policyArn
+  - sourceIPAddress
+falsepositives:
+  - Automatización o mantenimiento planificado en la ventana 00:00-06:00 UTC
+    (debería usar roles, no adjuntar políticas a usuarios).
+level: high
+tags:
+  - attack.privilege_escalation
+  - attack.persistence
+  - attack.t1098
