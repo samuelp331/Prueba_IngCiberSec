@@ -84,7 +84,7 @@ python poc/run_all.py
 pytest -q
 ```
 
-El reporte completo está en `report/VAPT_REPORT.pdf`.
+El reporte completo está en `VAPT_REPORT.pdf` (raíz del repositorio).
 
 ### 1.3 Entregable 04 — Detección e IR (carpeta `detection-ir/`)
 
