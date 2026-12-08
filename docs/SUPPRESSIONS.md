@@ -24,6 +24,7 @@ campos que validan.
 | Gitleaks | Allowlist de ruta en `security/gitleaks.toml` | 1 | `security/secrets_scan.py` |
 | Gitleaks | Excepciones por fingerprint de commit en `security/secret-exceptions.json` | 6 | `security/secrets_scan.py` (fingerprint, reason, date, reviewer) |
 | Checkov | `#checkov:skip` inline + `infra/checks/exceptions.json` | 24 | `infra/tests/test_pipeline.py` (ejecutado por `infra/evaluate.py`) exige que skips inline y registro coincidan |
+| Checkov (E04) | `#checkov:skip` inline en `detection-ir/threat-intel/threatintelset.tf` | 2 | Job IaC del pipeline (`checkov -d detection-ir/threat-intel`); registro en esta página |
 | AWS WAF | `rule_action_override` COUNT en `waf-acl/main.tf` | 1 | `infra/checks/controls.py` (`WAF_COUNT_ALLOWLIST`) |
 
 ## Gitleaks
@@ -92,6 +93,16 @@ de acceso de S3 y de ALB. Los demás buckets usan SSE-KMS con CMK.
 | `CKV2_AWS_45` | `regional/config.tf` | `aws_config_configuration_recorder_status.main` | Plan graph cannot link the new regional recorder ID to its enabled status. | CONFIG_ENABLED CONFIG_GLOBAL_HOME and regional coverage checks | 2027-03-06 |
 | `CKV2_AWS_62` | `s3.tf` | `aws_s3_bucket.main` | Plan graph cannot link for_each bucket notification resources. | BUCKET_ATTACHMENTS verifies all six eventbridge notification instances | 2027-03-06 |
 | `CKV2_AWS_5` | `network.tf` | `aws_security_group.service` | Plan graph cannot link unknown SG IDs to new workload resources. | SG_ATTACHMENTS verifies ALB ECS RDS endpoint and Lambda references | 2027-03-06 |
+
+## Checkov — Threat Intel Set (Entregable 04)
+
+`detection-ir/threat-intel/threatintelset.tf` queda fuera del módulo `security-baseline`. Sus
+skips se registran aquí y el pipeline los ejecuta con `checkov -d detection-ir/threat-intel`.
+
+| Check | Recurso | Razón | Control compensatorio | Fecha | Responsable | Revisión |
+|---|---|---|---|---|---|---|
+| `CKV_AWS_144` | `aws_s3_bucket.ti` | El feed es un TXT que se regenera desde Git, la fuente de verdad. Replicarlo entre regiones no aporta recuperación. | Versionado + lifecycle de 90 días; el archivo vive en el repositorio | 2026-12-07 | samuelp331 | 2027-03-07 |
+| `CKV2_AWS_62` | `aws_s3_bucket.ti` | Es un único objeto que gestiona Terraform; no hay consumidores que necesiten notificación. | Data events de CloudTrail y logging de acceso S3 | 2026-12-07 | samuelp331 | 2027-03-07 |
 
 ## Cómo añadir una supresión
 
