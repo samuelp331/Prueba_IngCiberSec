@@ -84,11 +84,12 @@ Cuatro reglas en [`sigma/`](sigma/). Resumen:
 | # | Regla | Fuente | Nivel | Técnica |
 |---|-------|--------|-------|---------|
 | 1 | AdministratorAccess a usuario IAM fuera de horario (00:00–06:00 UTC) | CloudTrail | high | T1098 |
-| 2 | Intento de DeleteTrail / tampering de logging (anti-forensics) | CloudTrail | **critical** | T1562.008 |
+| 2 | Intento de DeleteTrail / tampering de logging (anti-forensics) | CloudTrail | **critical** | T1562.008 (v14) = T1685.002 (v20.1) |
 | 3 | Patrones de SQL Injection en parámetros de query | App logs | high | T1190 |
-| 4 | S3 bulk GetObject (>100 llamadas / 5 min, mismo IAM user y bucket) | CloudTrail | high | T1530 |
+| 4 | S3 bulk GetObject (>100 llamadas / 5 min, mismo IAM user y bucket), como correlación `event_count` | CloudTrail | high | T1530 |
 
-El texto completo de las reglas se incluye en el **Anexo A**.
+El texto completo de las reglas se incluye en el **Anexo A**. Las cuatro pasan `sigma check` (pySigma 2.4.0,
+0 errores, 0 issues) y se convierten a Splunk SPL: [`evidence/`](evidence/).
 
 ---
 
@@ -202,7 +203,7 @@ Entregable 02, donde se demostró el riesgo de **credenciales hardcodeadas** (CW
 
 ## Anexo A — Reglas Sigma (texto completo)
 
-Ver archivos en [`sigma/`](sigma/). Se incluyen aquí para referencia del lector del PDF.
+Copia literal de los archivos de [`sigma/`](sigma/), incluida aquí para quien lea el PDF.
 
 ### Regla 1 — `rule1_iam_admin_policy_offhours.yml`
 
@@ -210,6 +211,17 @@ Ver archivos en [`sigma/`](sigma/). Se incluyen aquí para referencia del lector
 title: IAM AdministratorAccess Attached to User Outside Business Hours
 id: 7f3b1c20-1a2b-4c3d-9e10-aa11bb22cc01
 status: experimental
+description: >
+  Detecta la adjunción de una política administrativa (AdministratorAccess /
+  IAMFullAccess) a un usuario IAM entre las 00:00 y 06:00 UTC. Una escalada de
+  privilegios legítima rara vez ocurre fuera de horario laboral; en este
+  incidente corresponde a T+00:22 (AttachUserPolicy AdministratorAccess sobre
+  svc-monitoring).
+references:
+  - https://attack.mitre.org/techniques/T1098/
+  - https://docs.aws.amazon.com/IAM/latest/APIReference/API_AttachUserPolicy.html
+author: Samuel Posada
+date: 2026/12/07
 logsource:
   product: aws
   service: cloudtrail
@@ -223,12 +235,29 @@ detection:
       - ':policy/IAMFullAccess'
       - ':policy/PowerUserAccess'
   selection_offhours:
-    eventHour: [0, 1, 2, 3, 4, 5]   # hora UTC derivada de eventTime
+    # eventHour = hora UTC (0-23) derivada de eventTime por el SIEM/pipeline.
+    # En Splunk: eval eventHour=strftime(_time,"%H"). En Elastic: runtime field.
+    eventHour:
+      - 0
+      - 1
+      - 2
+      - 3
+      - 4
+      - 5
   condition: selection_action and selection_policy and selection_offhours
+fields:
+  - userIdentity.arn
+  - requestParameters.userName
+  - requestParameters.policyArn
+  - sourceIPAddress
 falsepositives:
-  - Automatización/mantenimiento planificado en la ventana 00:00-06:00 UTC
+  - Automatización o mantenimiento planificado en la ventana 00:00-06:00 UTC
+    (debería usar roles, no adjuntar políticas a usuarios).
 level: high
-tags: [attack.privilege_escalation, attack.persistence, attack.t1098]
+tags:
+  - attack.privilege-escalation
+  - attack.persistence
+  - attack.t1098
 ```
 
 ### Regla 2 — `rule2_cloudtrail_deletetrail.yml`
@@ -237,18 +266,44 @@ tags: [attack.privilege_escalation, attack.persistence, attack.t1098]
 title: CloudTrail Logging Tampering / Trail Deletion Attempt (Anti-Forensics)
 id: 7f3b1c20-1a2b-4c3d-9e10-aa11bb22cc02
 status: stable
+description: >
+  Detecta intentos de deshabilitar, detener o eliminar la auditoría de
+  CloudTrail. Es una acción clásica de anti-forensics (defense evasion). La
+  regla dispara tanto si la acción tiene éxito como si es denegada (p. ej.
+  bloqueada por una SCP, como en T+01:45 DeleteTrail — BLOQUEADO por SCP).
+references:
+  # ATT&CK v20 dividió Defense Evasion: T1562.008 (v14, usado en IR_REPORT.md) es hoy T1685.002
+  # "Disable or Modify Cloud Log" bajo la táctica Defense Impairment (TA0112).
+  - https://attack.mitre.org/techniques/T1685/002/
+  - https://attack.mitre.org/versions/v14/techniques/T1562/008/
+author: Samuel Posada
+date: 2026/12/07
 logsource:
   product: aws
   service: cloudtrail
 detection:
   selection:
     eventSource: cloudtrail.amazonaws.com
-    eventName: [DeleteTrail, StopLogging, UpdateTrail, PutEventSelectors]
+    eventName:
+      - DeleteTrail
+      - StopLogging
+      - UpdateTrail
+      - PutEventSelectors
   condition: selection
+fields:
+  - userIdentity.arn
+  - eventName
+  - requestParameters.name
+  - errorCode
+  - errorMessage
+  - sourceIPAddress
 falsepositives:
-  - Decomisión legítima de un trail con gestión de cambios
+  - Decomisión o reconfiguración legítima de un trail mediante gestión de cambios
+    (debe existir ticket de cambio asociado).
 level: critical
-tags: [attack.defense_evasion, attack.t1562.008]
+tags:
+  - attack.defense-impairment
+  - attack.t1685.002
 ```
 
 ### Regla 3 — `rule3_app_sqli.yml`
@@ -257,30 +312,61 @@ tags: [attack.defense_evasion, attack.t1562.008]
 title: SQL Injection Patterns in Web Query Parameters
 id: 7f3b1c20-1a2b-4c3d-9e10-aa11bb22cc03
 status: experimental
+description: >
+  Detecta payloads típicos de inyección SQL en la cadena de consulta / parámetros
+  GET de los logs de aplicación (FleetSec). Complementa al Entregable 02, donde el
+  endpoint /api/products/search era vulnerable a SQLi (CWE-89).
+references:
+  - https://attack.mitre.org/techniques/T1190/
+  - https://owasp.org/Top10/A03_2021-Injection/
+author: Samuel Posada
+date: 2026/12/07
 logsource:
   category: webserver
 detection:
   keywords:
     - "UNION SELECT"
+    - "union select"
     - "' OR '1'='1"
     - "' OR 1=1"
+    - "') OR ('"
     - "information_schema"
     - "xp_cmdshell"
     - "SLEEP("
+    - "BENCHMARK("
     - "WAITFOR DELAY"
+    - "'--"
+    - "/*!"
   condition: keywords
+fields:
+  - c-uri-query
+  - c-ip
+  - cs-username
+  - sc-status
 falsepositives:
-  - Escáneres de seguridad autorizados (allowlist)
+  - Escáneres de seguridad autorizados (DAST/pentest) — deben estar en allowlist.
+  - Contenido legítimo que contenga estas cadenas en parámetros (poco frecuente).
 level: high
-tags: [attack.initial_access, attack.t1190]
+tags:
+  - attack.initial-access
+  - attack.t1190
 ```
 
 ### Regla 4 — `rule4_s3_bulk_getobject.yml`
 
 ```yaml
-title: S3 Bulk GetObject From Single IAM Principal (Possible Data Exfiltration)
-id: 7f3b1c20-1a2b-4c3d-9e10-aa11bb22cc04
+title: S3 GetObject Data Event by IAM Principal
+id: 7e9fe282-ed72-471e-96a6-6f1a024a57c2
+name: aws_s3_getobject_data_event
 status: experimental
+description: >
+  Regla base (no alerta sola): cada lectura s3:GetObject registrada como Data
+  Event de CloudTrail. La alerta la emite la correlación de abajo, que cuenta
+  estos eventos por principal y bucket.
+references:
+  - https://attack.mitre.org/techniques/T1530/
+author: Samuel Posada
+date: 2026/12/07
 logsource:
   product: aws
   service: cloudtrail
@@ -288,10 +374,49 @@ detection:
   selection:
     eventSource: s3.amazonaws.com
     eventName: GetObject
-  timeframe: 5m
-  condition: selection | count() by userIdentity.arn, requestParameters.bucketName > 100
+  condition: selection
+fields:
+  - userIdentity.arn
+  - requestParameters.bucketName
+  - sourceIPAddress
 falsepositives:
-  - Trabajos batch/ETL o backups legítimos (allowlist por ARN)
+  - Toda lectura legítima de objetos; por eso solo alimenta la correlación.
+level: informational
+tags:
+  - attack.collection
+  - attack.t1530
+---
+title: S3 Bulk GetObject From Single IAM Principal (Possible Data Exfiltration)
+id: 7f3b1c20-1a2b-4c3d-9e10-aa11bb22cc04
+status: experimental
+description: >
+  Regla de umbral: más de 100 llamadas s3:GetObject en 5 minutos desde el mismo
+  principal IAM contra el mismo bucket. Indica recolección masiva / staging previo
+  a exfiltración. En este incidente: T+00:35, 387 GetObject en 8 min sobre
+  fleetpay-prod-drivers (45.7 GB). Requiere tener habilitados los Data Events de
+  S3 en CloudTrail. Usa la sintaxis de correlación de Sigma (event_count), que
+  reemplaza a la agregación "| count() by" obsoleta.
+references:
+  - https://attack.mitre.org/techniques/T1530/
+  - https://sigmahq.io/docs/meta/correlations.html
+author: Samuel Posada
+date: 2026/12/07
+correlation:
+  type: event_count
+  rules:
+    - aws_s3_getobject_data_event
+  group-by:
+    - userIdentity.arn
+    - requestParameters.bucketName
+  timespan: 5m
+  condition:
+    gt: 100
+falsepositives:
+  - Trabajos batch/ETL o backups legítimos (deben correr bajo roles dedicados y
+    estar en allowlist por ARN de principal).
 level: high
-tags: [attack.collection, attack.exfiltration, attack.t1530]
+tags:
+  - attack.collection
+  - attack.exfiltration
+  - attack.t1530
 ```
