@@ -1,0 +1,15 @@
+**
+!requirements.txt
+!run.py
+!secret_internal.txt
+!app/
+!app/**
+!files/
+!files/**
+!poc/
+!poc/**
+!tests/
+!tests/**
+**/__pycache__
+**/*.pyc
+app.db
