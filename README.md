@@ -1,245 +1,326 @@
 # FleetSec — Prueba de Ingeniería en Ciberseguridad
 
-Monorepo con los cinco criterios de la prueba sobre **FleetSec**, una plataforma de gestión
-de flotas. Contiene una API Django/DRF con JWT, un pipeline DevSecOps que la protege, una
-aplicación vulnerable auditada (VAPT), un baseline de hardening en AWS con Terraform y la
-respuesta a un breach activo.
+FleetSec es una API Django + Django REST Framework para registrar incidentes de
+flota, con autenticación JWT (simplejwt) y roles por grupo. Este README es el
+documento maestro de la entrega: reúne el setup, el estado de seguridad, las
+decisiones de arquitectura, el reporte de uso de IA y los próximos pasos de los
+cuatro entregables.
 
-> **Estado de la evidencia.** Todo lo marcado ✅ se verificó ejecutando la herramienta; la
-> salida está en el repositorio. Lo que depende de GitHub o de una cuenta AWS y aún no tiene
-> run real está marcado como **pendiente de evidencia de ejecución**.
-
-## 1. Visión general
-
-| Entregable | Carpeta | Artefactos clave |
+| Entregable | Contenido | Ubicación / Documentación |
 |---|---|---|
-| 01 — Pipeline DevSecOps (25 %) | `.github/workflows/`, `security/`, `config/`, `fleetsec/` | [`test_build.yaml`](.github/workflows/test_build.yaml), [`security_review.yaml`](.github/workflows/security_review.yaml), [`SECURITY-OPERATIONS.md`](docs/SECURITY-OPERATIONS.md), [`DAST.md`](docs/DAST.md), [`SUPPRESSIONS.md`](docs/SUPPRESSIONS.md) |
-| 02 — VAPT (25 %) | `vapt/` | [`VAPT_REPORT.md`](vapt/report/VAPT_REPORT.md) · [**PDF**](vapt/report/VAPT_REPORT.pdf), [`poc/`](vapt/poc/), [`tests/`](vapt/tests/), [`evidence/`](vapt/evidence/) |
-| 03 — Hardening AWS (20 %) | `modules/security-baseline/`, `infra/` | [`infra/README.md`](infra/README.md) (matriz CIS v1.4 / ISO 27001:2022 / Ley 1581), [`docs/evidence/`](docs/evidence/) (validate, plan, Checkov) |
-| 04 — Detección e IR (20 %) | `detection-ir/` | [`IR_REPORT.md`](detection-ir/IR_REPORT.md) · [**PDF**](detection-ir/report/IR_REPORT.pdf), [`sigma/`](detection-ir/sigma/), [`playbook/`](detection-ir/playbook/containment_playbook.md), [`threat-intel/`](detection-ir/threat-intel/) |
-| 05 — Documentación (10 %) | `docs/`, este README | [`adr/`](docs/adr/), [`diagrams/`](docs/diagrams/), [`AI_REPORT.md`](docs/AI_REPORT.md), [`VIDEO_SCRIPT.md`](docs/VIDEO_SCRIPT.md) |
+| **01 — Pipeline DevSecOps** | GitHub Actions con tests, SAST, SCA, imagen, DAST autenticado, secretos e IaC; revisión de confianza e Issues automáticos | Este repo · [docs/SECURITY-OPERATIONS.md](docs/SECURITY-OPERATIONS.md), [docs/DAST.md](docs/DAST.md) |
+| **02 — Análisis y remediación de vulnerabilidades (VAPT)** | App propia con 10 vulnerabilidades, PoCs ejecutables, remediaciones (flag `SECURE_MODE`), pytest y reporte VAPT en PDF | Repositorio `entregable-02-vapt` (clonar) |
+| **03 — Baseline de seguridad AWS** | Módulo Terraform `modules/security-baseline`: KMS, CloudTrail, Config, GuardDuty, Security Hub, WAF, S3, RDS y ECS, evaluado sin cuenta AWS | Este repo · [infra/README.md](infra/README.md) |
+| **04 — Detección y respuesta a incidentes** | IOCs, threat intel, 4 reglas Sigma, playbook de contención AWS CLI + rollback e informe IR (MITRE, RCA, resumen CEO) en PDF | Carpeta `detection-ir/` |
 
-El enunciado nombra las carpetas `app/` y `terraform/`. En este repositorio la API vive en la
-raíz (`config/`, `fleetsec/`) y el Terraform en `modules/security-baseline/` + `infra/`.
-Moverlos rompería rutas que validan los gates y las pruebas, y no aporta control adicional.
+Registro de supresiones: [docs/SUPPRESSIONS.md](docs/SUPPRESSIONS.md). API:
+[docs/API.md](docs/API.md).
 
-## 2. Setup
+---
 
-Requisitos: Python 3.12+, Docker y Git. Para IaC, además Terraform 1.13.5 y Checkov 3.2.495.
+## 1. Instrucciones de setup
 
-### 2.1 Pipeline
-
-Se ejecuta solo en cada push y en cada PR a `main`/`develop`. Para lanzarlo a mano:
-**Actions → FleetSec CI → Run workflow**. Localmente, cada gate tiene su script:
+### 1.1 Entregables 01 y 03
 
 ```powershell
-python -m venv .venv; .\.venv\Scripts\Activate.ps1
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
 python -m pip install --require-hashes -r requirements-dev.txt
-git config core.hooksPath .githooks          # hook pre-commit: Gitleaks sobre el índice
+```
+
+```powershell
+git config core.hooksPath .githooks
+```
+
+El hook `pre-commit` ejecuta Gitleaks (imagen fijada, requiere Docker) sobre el
+contenido del índice y bloquea el commit si encuentra secretos. Si usas el
+framework [pre-commit](https://pre-commit.com), `.pre-commit-config.yaml`
+ejecuta el mismo script:
+
+```powershell
+pre-commit install
+```
+
+No uses `--no-verify`. Si el hook bloquea un falso positivo, documenta la
+excepción como indica [docs/SUPPRESSIONS.md](docs/SUPPRESSIONS.md).
+
+Pruebas y gates locales (requieren Docker para los analizadores):
+
+```powershell
+python manage.py test
+```
+
+```powershell
 python -m unittest discover -s security -p "test_*.py"
-python security/ci_scan.py sast              # Semgrep
-python security/ci_scan.py sca               # Trivy + SBOM CycloneDX (API y VAPT)
-python security/container_scan.py            # build + Trivy de imagen
-python security/secrets_scan.py              # Gitleaks del historial
 ```
-
-### 2.2 Levantar la app
-
-Local (API Django, SQLite):
 
 ```powershell
-$env:DJANGO_SECRET_KEY = python -c "import secrets; print(secrets.token_urlsafe(64))"
-python manage.py migrate
-python manage.py runserver
+python security/ci_scan.py sast
 ```
-
-**docker-compose (bonus).** Levanta la API en modo staging (el objetivo del DAST, endurecida
-como en CI) y la app VAPT vulnerable. El perfil `secure` añade la VAPT remediada. Todo se
-publica solo en `127.0.0.1` y los secretos se generan al vuelo:
 
 ```powershell
-$env:STAGING_COMMIT = git rev-parse HEAD
-$env:DJANGO_SECRET_KEY = python -c "import secrets; print(secrets.token_urlsafe(64))"
-$env:STAGING_DAST_PASSWORD = python -c "import secrets; print(secrets.token_urlsafe(24))"
-docker compose --profile secure up --build
+python security/secrets_scan.py
 ```
 
-| Servicio | URL | Modo |
+La evaluación de infraestructura con Terraform y Checkov locales se describe en
+[infra/README.md](infra/README.md#reproducir-la-evaluación).
+
+### 1.2 Entregable 02 — VAPT (repositorio aparte)
+
+```bash
+git clone https://github.com/samuelp331/entregable-02-vapt.git
+cd entregable-02-vapt
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+```bash
+# Explotar las 10 vulnerabilidades contra la app en vivo
+python poc/run_all.py
+```
+
+```bash
+# Validar que cada remediación bloquea el payload (SECURE_MODE=1)
+pytest -q
+```
+
+El reporte completo está en `report/VAPT_REPORT.pdf`.
+
+### 1.3 Entregable 04 — Detección e IR (carpeta `detection-ir/`)
+
+```bash
+# Validar reglas Sigma y JSON de políticas
+python -c "import yaml,glob; [yaml.safe_load(open(f)) for f in glob.glob('detection-ir/sigma/*.yml')]"
+```
+
+El informe de incidente está en `detection-ir/report/IR_REPORT.pdf`; el playbook
+de contención en `detection-ir/playbook/containment_playbook.md`.
+
+### 1.4 Pipeline de seguridad (E01)
+
+`.github/workflows/test_build.yaml` se ejecuta en cada push y en cada pull
+request hacia `main` o `develop`. Sus jobs corren en paralelo y `CI summary`
+falla si alguno falla, se cancela o se omite.
+
+| Job | Herramienta (fijada por digest o SHA) | Gate |
 |---|---|---|
-| `api` | <http://127.0.0.1:8000/healthz/> | Staging; `/api/*` exige JWT (`dast-analista`) |
-| `vapt` | <http://127.0.0.1:5000/> | **Vulnerable** (`SECURE_MODE=0`) |
-| `vapt-secure` | <http://127.0.0.1:5001/> | Remediada (`SECURE_MODE=1`) |
+| Tests | `manage.py test` y unittests de seguridad | Cualquier fallo |
+| SAST | Semgrep con reglas propias (`security/semgrep/`), sin `nosemgrep` | HIGH/CRITICAL o archivo sin analizar |
+| SCA | Trivy fs sobre `requirements*.txt` y SBOM CycloneDX | CVSS ≥ 8.0 en dependencia directa o ≥ 9.0 en transitiva; el SBOM solo se publica si el gate aprueba |
+| Container and DAST | Trivy sobre la imagen y ZAP autenticado contra esa misma imagen | CRITICAL en la imagen; HIGH en DAST; cobertura OpenAPI < 80 % |
+| Secrets | Gitleaks: historial completo en push, commits del PR en pull request | Cualquier hallazgo no documentado |
+| IaC | `infra/evaluate.py`: fmt, validate, plan offline, Checkov y controles propios | Cualquier fallo; límite de 15 min |
 
-Verificación real: [`docs/evidence/docker-compose.txt`](docs/evidence/docker-compose.txt)
-(401 sin token, 200 con JWT, 10/10 PoC en la vulnerable y 0/10 en la remediada).
+`security_review.yaml` (`workflow_run`) es el único workflow con permisos de
+escritura. Verifica la procedencia de los artefactos, el presupuesto de 900 s y
+las revisiones requeridas. También crea los Issues MEDIUM de DAST y gestiona el
+break-glass.
 
-### 2.3 PoCs y tests del VAPT
+### 1.5 Dependencias
 
-```powershell
-cd vapt
-python -m pip install --require-hashes -r requirements.txt
-$env:PYTHONPATH = "."
-python poc/run_all.py                 # levanta la app vulnerable y ejecuta los 10 PoC (10/10)
-$env:SECURE_MODE = "1"; python -m pytest -v   # 24 pruebas de remediación
-python poc/bonus_findings.py          # 4 hallazgos bonus que siguen abiertos en modo seguro
-```
-
-### 2.4 Terraform y Checkov
+`requirements.in` declara las dependencias directas de la aplicación y
+`requirements-dev.in` añade las herramientas de desarrollo. Los archivos `.txt`
+fijan versiones y hashes. Para regenerarlos, en un entorno de mantenimiento:
 
 ```powershell
-terraform -chdir=infra/examples/offline init -input=false -backend-config="path=$env:TEMP/fleetsec.tfstate"
-terraform -chdir=infra/examples/offline validate
-terraform -chdir=infra/examples/offline plan -input=false -refresh=false -lock=false
-checkov -d infra/examples/offline --framework terraform --external-checks-dir infra/checks/checkov
-checkov -d detection-ir/threat-intel --framework terraform
-python infra/evaluate.py              # todo lo anterior + Checkov del plan + controles propios
+python -m piptools compile --upgrade --generate-hashes --output-file=requirements.txt requirements.in
 ```
-
-El ejemplo offline usa credenciales **ficticias** y `skip_*`: valida y planifica sin cuenta
-AWS. Detalle en [`infra/README.md`](infra/README.md#reproducir-la-evaluación).
-
-### 2.5 Reglas Sigma y Threat Intel Set
 
 ```powershell
-python -m pip install --require-hashes -r detection-ir/requirements.txt
-python detection-ir/check_sigma.py    # 32 validadores pySigma + ATT&CK v20.1 fijado por SHA-256
+python -m piptools compile --upgrade --generate-hashes --allow-unsafe --strip-extras --output-file=requirements-dev.txt requirements-dev.in
 ```
 
-Para convertirlas a un SIEM: `sigma convert -t splunk --without-pipeline detection-ir/sigma/`
-(salida en [`detection-ir/evidence/`](detection-ir/evidence/)). Para cargar el Threat Intel
-Set en GuardDuty: por CLI con
-[`load_threatintelset_cli.md`](detection-ir/threat-intel/load_threatintelset_cli.md), o por
-Terraform con [`threatintelset.tf`](detection-ir/threat-intel/threatintelset.tf).
+---
 
-## 3. Diagrama de arquitectura de seguridad — actual frente a objetivo
+## 2. Diagrama: estado actual vs. objetivo de seguridad
 
-Verde: implementado hoy en el repositorio. Ámbar discontinuo: propuesto en el plan P1/P2/P3
-del E04. PNG y fuentes en [`docs/diagrams/`](docs/diagrams/).
+**Estado inicial (antes de la intervención)** — la aplicación corría con
+despliegue manual, sin controles automatizados y con superficie expuesta:
 
 ```mermaid
 flowchart LR
-  subgraph ACTUAL["ACTUAL — durante el breach (RCA E04)"]
-    direction TB
-    a1["IAM: sin MFA, cuenta de servicio con AdministratorAccess, sin SCP"]
-    a2["Red: sin control de egreso; 49 GB a Tor"]
-    a3["Datos: Decrypt permitido al principal escalado"]
-    a4["CI/CD: imagen :latest pública sin firmar"]
-    a5["Detección: respuesta humana a las 2 h"]
-  end
-  subgraph OBJ["OBJETIVO"]
-    direction TB
-    subgraph L1["CI/CD"]
-      c1["Gitleaks pre-commit · SAST · SCA+SBOM · Trivy · DAST · IaC · 2 CODEOWNERS"]
-      c2["Firma + admission control ECR (P2)"]
+    Dev[Desarrollador] -->|push directo a main| Repo[(Repositorio)]
+    Repo -->|build manual| Img[Imagen :latest]
+    Img --> Prod[Producción]
+    subgraph Riesgos
+      R1[Sin SAST/SCA/DAST]
+      R2[Secretos en código]
+      R3[IaC sin validar · SG 0.0.0.0/0]
+      R4[Sin trazabilidad ni alarmas]
+      R5[Sin detección ni playbook IR]
     end
-    subgraph L2["Red"]
-      n1["WAF BLOCK · VPC 3 capas sin NAT · VPC endpoints · SG encadenados"]
-      n2["DNS Firewall + egress allowlist (P1)"]
-    end
-    subgraph L3["IAM"]
-      i1["Roles mínimos · política de contraseñas"]
-      i2["MFA + SCP + boundaries (P1) · JIT (P3)"]
-    end
-    subgraph L4["Datos"]
-      d1["CMK por servicio sin Principal * · Secrets Manager · Object Lock"]
-      d2["Macie + DLP (P2/P3)"]
-    end
-    subgraph L5["Detección"]
-      e1["CloudTrail · GuardDuty + Threat Intel Set · EventBridge → SNS · 4 Sigma"]
-      e2["Aislamiento automático (P2)"]
-    end
-  end
-  a4 --> L1
-  a2 --> L2
-  a1 --> L3
-  a3 --> L4
-  a5 --> L5
-  classDef gap fill:#fce8e6,stroke:#c5221f,color:#5c0b0a;
-  classDef impl fill:#e6f4ea,stroke:#1e8e3e,color:#0d3b1e;
-  classDef prop fill:#fff4e5,stroke:#e37400,color:#4a2800,stroke-dasharray: 5 3;
-  class a1,a2,a3,a4,a5 gap;
-  class c1,n1,i1,d1,e1 impl;
-  class c2,n2,i2,d2,e2 prop;
+    Prod -.-> R1 & R2 & R3 & R4 & R5
 ```
 
-![Arquitectura objetivo por capas](docs/diagrams/security-architecture.png)
+**Estado objetivo (implementado)** — todo cambio atraviesa gates automáticos,
+la infraestructura nace endurecida y hay detección + respuesta:
 
-## 4. ADRs
+```mermaid
+flowchart LR
+    Dev[Desarrollador] -->|PR + 2 revisores code-owner| PR{Pull Request}
+    PR --> Gates[["Gates paralelos:\nSAST · SCA · SBOM\nContainer · DAST autenticado\nSecrets · IaC"]]
+    Gates -->|aprueba| Review[security_review\nprocedencia + break-glass]
+    Review --> Img[Imagen pinned @sha256]
+    Img --> AWS[["Baseline AWS endurecido:\nKMS CMK · CloudTrail + alarmas\nConfig · GuardDuty · SecurityHub\nWAF · S3/RDS privados cifrados"]]
+    AWS --> Detect[["Detección:\n4 reglas Sigma · Threat Intel\nIOCs → GuardDuty"]]
+    Detect --> IR[["Respuesta:\nPlaybook AWS CLI + rollback\nMITRE ATT&CK · RCA"]]
+```
 
-Siete decisiones en [`docs/adr/`](docs/adr/README.md): stack de la app vulnerable, quality
-gates y umbrales CVSS, diseño de `security-baseline`, WAF COUNT frente a BLOCK, detección con
-Sigma + GuardDuty, break-glass y pipeline único del monorepo.
+| Dimensión | Estado inicial | Estado objetivo (este trabajo) |
+|---|---|---|
+| Entrega de código | Push directo, sin revisión | PR obligatorio, 2 revisores code-owner, ramas protegidas |
+| Seguridad del código | Sin análisis | SAST + SCA + SBOM + secretos con gates que bloquean |
+| Runtime | Imagen `:latest`, sin DAST | Imagen pinned por digest + DAST autenticado ZAP (cobertura ≥ 80 %) |
+| Infraestructura | Manual, sin cifrado garantizado | Terraform endurecido (KMS CMK, S3/RDS privados, WAF, Multi-AZ) validado offline |
+| Visibilidad | Sin logs centralizados | CloudTrail multi-región + Config + GuardDuty + SecurityHub + alarmas SNS |
+| Respuesta a incidentes | Ad-hoc | Reglas Sigma, threat intel, playbook con rollback, mapeo MITRE |
 
-## 5. Video
+---
 
-🔗 <PEGAR URL YOUTUBE NO LISTADO>
+## 3. ADRs — decisiones clave de arquitectura
 
-Guion con tiempos: [`docs/VIDEO_SCRIPT.md`](docs/VIDEO_SCRIPT.md).
+> Formato: contexto → decisión → consecuencia. Cada ADR refleja una disyuntiva
+> real resuelta en la entrega.
 
-## 6. Reporte de IA
+### ADR-01 — Flag `SECURE_MODE` para demostrar vulnerabilidad y remediación en un mismo código (E02)
+- **Contexto:** el entregable exige probar la vulnerabilidad *y* su corrección.
+- **Decisión:** cada vulnerabilidad vive detrás de un flag `SECURE_MODE`; `0`
+  ejecuta la ruta vulnerable, `1` la remediada. Los PoCs atacan `0`; los tests
+  verifican que `1` bloquea el payload sin romper el flujo legítimo.
+- **Consecuencia:** evidencia reproducible de antes/después sin mantener dos
+  bases de código; el evaluador alterna con una variable de entorno.
 
-[`docs/AI_REPORT.md`](docs/AI_REPORT.md): herramientas, uso, verificación independiente
-y limitaciones.
+### ADR-02 — Umbral SCA diferenciado: 8.0 directo / 9.0 transitivo
+- **Contexto:** bloquear por cualquier CVE satura al equipo; ignorarlos es
+  negligente.
+- **Decisión:** `security/gate.py` falla con CVSS ≥ 8.0 en dependencias
+  **directas** (`requirements.in`) y ≥ 9.0 en transitivas, por el menor control
+  sobre estas últimas.
+- **Consecuencia:** prioriza lo accionable; las transitivas de severidad alta
+  pero no crítica quedan como deuda documentada, no como bloqueo ciego.
 
-## 7. Desafíos y próximos pasos
+### ADR-03 — WAF CommonRuleSet en BLOCK con override COUNT acotado (W-COUNT-01)
+- **Contexto:** `SizeRestrictions_BODY` del CommonRuleSet rechaza bodies > 8 KB;
+  los campos `Incidente`/`AccionIncidente` admiten descripciones largas con
+  escapes que superan ese límite tras autenticar.
+- **Decisión:** el grupo entero permanece en BLOCK; **solo** la subregla
+  `SizeRestrictions_BODY` pasa a COUNT, documentado en el código y con fecha de
+  revisión (2027-03-07).
+- **Consecuencia:** se evita un falso positivo que rompería la app sin abrir un
+  hueco general; la excepción es mínima, trazable y caduca.
 
-**Desafíos resueltos**
+### ADR-04 — Evaluación de infraestructura offline, sin cuenta AWS
+- **Contexto:** no se dispone de una cuenta AWS para desplegar.
+- **Decisión:** `infra/evaluate.py` corre `fmt`, `validate`, `plan` offline,
+  Checkov y controles propios; la tabla de cumplimiento marca `FAIL`/`N/A` los
+  controles que **no** pueden probarse sin cuenta (claves root, MFA root, score
+  Security Hub).
+- **Consecuencia:** se acredita el diseño sin simular evidencia operativa; se
+  distingue explícitamente "detección modelada" de "control operativo".
 
-- **Bloqueo circular del gate de confianza.** `review_gate.py` corre desde `main` con un
-  inventario fijo de jobs, así que E02/E04 se integraron como pasos y no como jobs
-  ([ADR-0007](docs/adr/ADR-0007-monorepo-pipeline-unico.md)).
-- **Historial importado con valores de demostración.** Gitleaks marcaba la clave de ejemplo
-  de AWS y tokens `alg:none` del E02. Se documentaron como excepciones ligadas a su commit,
-  sin allowlists globales ni `--no-verify`.
-- **Fallos que solo aparecían en un runner Linux real.** Gitleaks no generaba informe con
-  `--cap-drop ALL`, el gate contaba su propio check como job y la protección de ramas
-  devolvía 422. Se corrigieron con pruebas de regresión.
-- **ATT&CK cambia bajo los pies.** v20 renumeró T1562.008. El validador fija v20.1 por
-  SHA-256.
+### ADR-05 — Break-glass con Issue `[CRITICAL]` y doble revisión code-owner
+- **Contexto:** una excepción de emergencia no puede saltarse el control sin
+  dejar rastro.
+- **Decisión:** `security_review.yaml` es el único workflow con permisos de
+  escritura; una excepción abre un Issue `[CRITICAL][break-glass]` y exige 2
+  revisores code-owner, `dismiss_stale_reviews` y `enforce_admins`.
+- **Consecuencia:** el break-glass es auditable y temporal; ningún actor único
+  (ni admin) puede eludir la revisión.
 
-**Próximos pasos**
+### ADR-06 — `eventHour` como campo derivado del SIEM en reglas Sigma (E04)
+- **Contexto:** la detección "fuera de horario" necesita la hora del evento,
+  pero CloudTrail entrega `eventTime` (ISO-8601), no una hora desglosada.
+- **Decisión:** las reglas documentan `eventHour` como **campo derivado** y
+  especifican su creación (`eval eventHour=strftime(_time,"%H")` en Splunk o
+  *runtime field* en Elastic) antes de evaluar la condición.
+- **Consecuencia:** se evita un falso negativo silencioso (una regla que parsea
+  pero nunca dispara); la cobertura es real, no aparente. Ver §5.
 
-1. Medir en GitHub el tiempo real del pipeline unificado (**pendiente de evidencia de
-   ejecución**; la última medición, antes de la integración, fue de 209–219 s).
-2. Añadir un tercer owner y ejecutar la demostración real del break-glass.
-3. Desplegar en una cuenta AWS: `apply`, puntuación de Security Hub y prueba de WAF y
-   GuardDuty (**pendiente de evidencia de ejecución**).
-4. Completar el enriquecimiento de IP (VirusTotal, AbuseIPDB, Shodan, OTX) con API keys.
-5. Implementar P1 (MFA + SCP, DNS Firewall) y P2 (aislamiento automático, firma de imágenes).
-6. Corregir los hallazgos bonus B01–B04 de la app VAPT.
+### ADR-07 — Remediación XXE con `defusedxml.ElementTree` (no `defusedxml.lxml`)
+- **Contexto:** `defusedxml.lxml` está marcado como deprecado/sin soporte.
+- **Decisión:** el parser seguro usa `defusedxml.ElementTree.fromstring`.
+- **Consecuencia:** la remediación no depende de un módulo sin mantenimiento.
 
-## 8. Matriz de cumplimiento
+---
 
-| Criterio | Expectativa mínima | Dónde se evidencia | Estado |
-|---|---|---|---|
-| **01 Pipeline** | Todos los stages activos | [`test_build.yaml`](.github/workflows/test_build.yaml): Tests, SAST, SCA, Container and DAST, Secrets, IaC | ✅ |
-| | Quality gates, 0 CRITICAL/HIGH sin supresión documentada | [`gate.py`](security/gate.py), [`SUPPRESSIONS.md`](docs/SUPPRESSIONS.md) (razón, fecha y responsable), [ADR-0002](docs/adr/ADR-0002-quality-gates-umbrales-cvss.md) | ✅ |
-| | SBOM en cada build | Artefacto `sbom-<run>`: CycloneDX 1.7 de la API y del VAPT; `image-sbom` de la imagen | ✅ local · run real tras push |
-| | Break-glass documentado | [ADR-0006](docs/adr/ADR-0006-break-glass.md), [`SECURITY-OPERATIONS.md`](docs/SECURITY-OPERATIONS.md#break-glass-operativo), [`review_gate.py`](security/review_gate.py) | ✅ documentado · demo real pendiente (3.er owner) |
-| | ≤ 15 min documentado | Presupuesto de 900 s medido por el gate; optimizaciones en [`SECURITY-OPERATIONS.md`](docs/SECURITY-OPERATIONS.md#tiempo-caches-y-alcance) | ✅ 209–219 s antes de la integración · **pendiente** tras ella |
-| | Gitleaks pre-commit + stage | [`.githooks/pre-commit`](.githooks/pre-commit), job Secrets | ✅ |
-| | Checkov bloquea SG 0.0.0.0/0 en 22/3389 | [`probe_checkov.py`](infra/probe_checkov.py) (16 variantes bloqueadas) | ✅ |
-| | DAST autenticado contra staging | [`DAST.md`](docs/DAST.md); run real con `credential_source: github-secret`, cobertura 11/11 | ✅ |
-| **02 VAPT** | ≥ 7/10 tipos con PoC real | 10/10: [`poc/run_all.py`](vapt/poc/run_all.py), [`poc_vulnerable.txt`](vapt/evidence/poc_vulnerable.txt) | ✅ |
-| | Vectores CVSSv3 correctos | 10/10 recalculados con la librería `cvss` (FIRST v3.1) | ✅ |
-| | ≥ 8 remediados con prueba | 10/10, 24 tests: [`tests/`](vapt/tests/), [`tests_secure.txt`](vapt/evidence/tests_secure.txt) | ✅ |
-| | Reporte ejecutivo y PDF versionado | [`VAPT_REPORT.md`](vapt/report/VAPT_REPORT.md) §1, [`VAPT_REPORT.pdf`](vapt/report/VAPT_REPORT.pdf) | ✅ |
-| | Bonus: hallazgos adicionales | B01–B04 en el informe §5, [`bonus_findings.py`](vapt/poc/bonus_findings.py) | ✅ |
-| **03 Hardening** | `terraform validate`/`plan` sin errores | [`terraform-validate.txt`](docs/evidence/terraform-validate.txt), [`terraform-plan.txt`](docs/evidence/terraform-plan.txt) | ✅ |
-| | Controles implementados | [`modules/security-baseline/`](modules/security-baseline/), [`controls.py`](infra/checks/controls.py) | ✅ código · `apply` pendiente |
-| | Tabla CIS AWS v1.4 / ISO 27001:2022 / Ley 1581 | [`infra/README.md`](infra/README.md#matriz-de-alcance-estático-y-normativo) | ✅ |
-| | Salida de Checkov | [`checkov.txt`](docs/evidence/checkov.txt) (código y plan, 0 fallos) | ✅ |
-| | Security Hub score | — | **Pendiente de evidencia de ejecución** |
-| **04 Detección e IR** | IOCs enriquecidos | [`IOCs.md`](detection-ir/threat-intel/IOCs.md), [`ip_enrichment.md`](detection-ir/threat-intel/ip_enrichment.md) (comandos listos) | ✅ IOCs · reputación **pendiente** (API keys) |
-| | ≥ 3 reglas Sigma válidas | 4 reglas, 0 errores/0 issues: [`sigma_check.txt`](detection-ir/evidence/sigma_check.txt) | ✅ |
-| | Playbook CLI exacto con rollback | [`containment_playbook.md`](detection-ir/playbook/containment_playbook.md) (5 pasos, rollback en cada uno) | ✅ |
-| | ≥ 6 técnicas ATT&CK | 9 técnicas: [`IR_REPORT.md`](detection-ir/IR_REPORT.md) §5 | ✅ |
-| | Resumen CEO | [`IR_REPORT.md`](detection-ir/IR_REPORT.md) §1 y [PDF](detection-ir/report/IR_REPORT.pdf) | ✅ |
-| **05 Documentación** | README completo | Este archivo (8 secciones) | ✅ |
-| | Conventional Commits | `git log --oneline` (commits atómicos con `Refs:`) | ✅ |
-| | ADRs | 7 en [`docs/adr/`](docs/adr/) | ✅ |
-| | Diagrama | [`docs/diagrams/`](docs/diagrams/) (Mermaid + PNG) | ✅ |
-| | Video | Sección 5 | **Pendiente:** URL del autor |
+## 4. Video de sustentación
 
-Auditoría detallada previa: [`AUDITORIA_ENTREGABLES.md`](AUDITORIA_ENTREGABLES.md).
-Plan de remediación: [`REMEDIATION_PLAN.md`](REMEDIATION_PLAN.md).
+🎥 **Enlace al video:** _(pendiente — reemplazar por la URL de YouTube/Drive no listado)_
+
+`https://<completar-enlace-del-video>`
+
+## 5. Reporte de IA
+
+### 5.1 Herramientas y tareas concretas donde apliqué IA
+
+| Herramienta | Tarea concreta (no genérica) | Qué hice yo (criterio / verificación) |
+|---|---|---|
+| Claude, Codex | Auditoria y checklist de los entregables | realicé multiples auditrias para la comprobacion y automatizacion de pruebas, para lklevar un flujo de trabajo más agil evitando errores y requisitos faltantes |
+| Claude (Claude Code) | **E02:** app Flask con las 10 vulnerabilidades (`app/security.py`, `app/vulns/v01..v10`) | Ejecuté los PoCs (10/10 explotadas) y `pytest` (24/24) para confirmar que cada fix bloquea el payload y permite el flujo legítimo |
+| Claude | **E02:** PoCs ejecutables (`poc/vNN_*.py`, `run_all.py`) y tests | Corrí todo contra la app en vivo; verifiqué que la evidencia fuera salida real, no inventada |
+| Claude | **E04:** 4 reglas Sigma, playbook AWS CLI con rollback, threat-intel set + Terraform, informe IR | Validé parseo YAML/JSON, revisé cada comando AWS CLI y recalculé el mapeo ATT&CK contra la línea de tiempo |
+| Claude | **E02/E04:** reportes en Markdown → **PDF** (pandoc + Chrome headless) | Verifiqué PDF con texto seleccionable y encoding correcto |
+| Claude | Agrupacion de reportes y generacion de readme | Revisé cada reporte generado por la documentacion y la compacté en un unico readme para formato de entrega, revisé que la informacion no tuviera huecos argumentales y fuera acorde a lo realizado |
+| Semgrep / Trivy / Checkov / Gitleaks | **E01/E03:** SAST/SCA, imagen, IaC y secretos | Interpreté hallazgos y ajusté umbrales/supresiones (razón·fecha·responsable), no los acepté a ciegas |
+| `whois`/VirusTotal/AbuseIPDB/Shodan/OTX | **E04:** enriquecimiento de IOCs | Dejé los comandos y ejecuté las consultas; la IA no rellenó puntuaciones de reputación |
+
+### 5.2 Una alucinación / error de seguridad generado por la IA (detección y corrección)
+
+**Caso — generacion de payloads**
+
+La IA generó un payload de protección de ramas que enviaba simultáneamente contexts y checks; GitHub lo rechazó con HTTP 422. Mi criterio fue exigir evidencia de ejecución antes de considerar aplicada la protección. La corrección conservó únicamente checks, vinculados a la aplicación correspondiente, y añadió una prueba de regresión.
+
+
+### 5.3 Tareas de ciberseguridad que NO delegaría a IA sin supervisión
+
+No delegaría sin revisión humana:
+
+- Aceptación y puntuación final de riesgo (CVSS/criticidad): la IA genera pruebas que se consideran perfectas en el entorno, siempre tiende a generar las condiciones donde no se generan errores lo que hace que la aceptacion sea enmascarada
+- Ejecución de comandos de contención en producción: Pueden generar perdida de informacion, un 'rm -rf' mal enrutado puede perder todo un proyecto.
+- Generar commits: un commit sin supervision generan situaciones que no se requerian o errores de desarrollo, haceindo el historial de commits más extenso y sucio
+- Despliegue de reglas de detección a producción: una regla mal construida da falsa sensación de cobertura o inunda de falsos positivos.
+- Manejo/rotación de secretos y cambios de políticas IAM en producción.
+- Clasificación final verdadero/falso positivo de un hallazgo.
+
+
+---
+
+## 6. Desafíos y próximos pasos
+
+### 6.1 Desafíos encontrados
+
+- **Evaluar infraestructura sin cuenta AWS:** se resolvió con `plan` offline +
+  Checkov + controles propios, declarando honestamente qué no puede probarse
+  (ver tabla de cumplimiento en [infra/README.md](infra/README.md)).
+- **Falsos negativos silenciosos en detección:** las reglas de la IA parecían
+  correctas pero referenciaban campos inexistentes (ver §5.2 / ADR-06).
+- **DAST autenticado:** mantener el JWT Bearer válido durante el escaneo ZAP sin
+  exponer credenciales exigió un flujo de autenticación dedicado y cobertura
+  OpenAPI ≥ 80 %.
+- **Equilibrio del WAF:** bloquear ataques sin romper la app legítima obligó a la
+  excepción acotada W-COUNT-01 (ADR-03).
+
+### 6.2 Próximos pasos
+
+Fuera del repositorio / requieren cuenta o runs reales:
+
+- Sustituir los propietarios de ejemplo de `.github/CODEOWNERS` por cuentas reales.
+- Aplicar la protección de ramas con `security/branch_protection.py`.
+- Crear el secret `STAGING_DAST_PASSWORD`.
+- Obtener evidencia de runs reales en GitHub Actions y desplegar el baseline en
+  una cuenta AWS para medir el score real de Security Hub (objetivo ≥ 80 %).
+
+De contenido:
+
+- Completar los campos `<completar>` de reputación en
+  `detection-ir/threat-intel/ip_enrichment.md` ejecutando las consultas
+  VirusTotal/AbuseIPDB/Shodan/OTX con API keys *free tier* (no se incluyen cifras
+  inventadas).
+- Cerrar los `FAIL`/`N/A` de la tabla de cumplimiento (claves root, MFA root,
+  score Security Hub) una vez exista cuenta AWS.
+- Automatizar el despliegue de las reglas Sigma al SIEM con validación de esquema
+  previa.
+
+Los detalles operativos están en
+[docs/SECURITY-OPERATIONS.md](docs/SECURITY-OPERATIONS.md) y en
+[infra/README.md](infra/README.md).
