@@ -27,6 +27,12 @@ campos que validan.
 | Checkov (E04) | `#checkov:skip` inline en `detection-ir/threat-intel/threatintelset.tf` | 2 | Job IaC del pipeline (`checkov -d detection-ir/threat-intel`); registro en esta página |
 | AWS WAF | `rule_action_override` COUNT en `waf-acl/main.tf` | 1 | `infra/checks/controls.py` (`WAF_COUNT_ALLOWLIST`) |
 
+## Alcance SAST: `vapt/` (Entregable 02)
+
+| ID | Alcance | Razón | Control compensatorio | Fecha | Responsable | Revisión |
+|---|---|---|---|---|---|---|
+| S-SAST-01 | `vapt/app/` fuera del inventario Semgrep | Es la aplicación vulnerable a propósito del VAPT: cada hallazgo SAST sería una de las 10 vulnerabilidades documentadas. No se despliega a producción. | Job Tests: 10/10 PoC en modo vulnerable y 24 tests en `SECURE_MODE=1`; SCA y SBOM del lockfile del VAPT; Gitleaks sobre todo el historial | 2026-12-07 | samuelp331 | 2027-03-07 |
+
 ## Gitleaks
 
 | ID | Alcance | Razón | Fecha | Responsable | Inline |
