@@ -1,2 +1,8 @@
-# Las identidades deben existir y tener write/maintain/admin en GitHub.
-* @samuelp331 @sebastian031093
+#   1. Sustituye los usuarios por cuentas reales con permiso write, maintain o admin.
+#   2. Usa los mismos nombres en "owners" de security/review-policy.json. El gate de
+#      confianza (security/review_gate.py) toma de ahí los aprobadores obligatorios, y
+#      security/branch_protection.py exige que esta línea coincida con esa lista.
+#   3. Ajusta "required_approvals" en el mismo archivo si necesitas otro número.
+#
+# Este archivo solo decide a quién pide revisión GitHub; no concede permisos.
+* @samuelp331 @Owner2
