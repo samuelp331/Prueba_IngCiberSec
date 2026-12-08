@@ -1,39 +1,24 @@
 # Evidencia generada automaticamente; salida sin editar debajo de la linea ----
-# Fecha UTC: 2026-12-08T04:58:45Z
-# Commit evaluado: b63af6244b67d9ecb08f2c918d65766b1554f396
-# Secretos (DJANGO_SECRET_KEY, STAGING_DAST_PASSWORD) generados al vuelo; no se imprimen.
+# Fecha UTC: 2026-12-08T06:07:42Z
+# Commit evaluado: 43c47dfaef764d683aa0762d4404190c9d44bb63 (+ cambios de compose sin commit)
+# Sin variables exportadas: demo-init genera los secretos; no se imprimen.
 # ----
-$ docker compose --profile secure up --build -d && docker compose --profile secure ps
+$ docker compose down -v && docker compose up --build -d && docker compose wait demo-check
+demo-check exited with status code 0
+# tiempo hasta demo-check: 14 s (imágenes en caché)
+$ docker compose ps -a
 api running 127.0.0.1:8000->8000/tcp
+demo-check exited 
+demo-init exited 
 vapt running 127.0.0.1:5000->5000/tcp
 vapt-secure running 127.0.0.1:5001->5000/tcp
-$ curl http://127.0.0.1:8000/healthz/
-{"status": "ok", "commit": "b63af6244b67d9ecb08f2c918d65766b1554f396"}
-$ curl /api/incidentes/ (sin token)
-401
-$ POST /api/token/ (dast-analista) y GET /api/incidentes/ con Bearer
-200
-$ docker compose exec vapt  (10 PoC contra la app vulnerable, puerto 5000)
-[V01] RESULT: VULNERABLE - data exfiltrated
-[V02] RESULT: VULNERABLE - forged admin accepted
-[V03] RESULT: VULNERABLE - internal creds leaked
-[V04] RESULT: VULNERABLE - local file exfiltrated
-[V05] RESULT: VULNERABLE - privilege escalated
-[V06] RESULT: VULNERABLE - arbitrary file read
-[V07] RESULT: VULNERABLE - brute forced in 8 tries
-[V08] RESULT: VULNERABLE - PII in clear text
-[V09] RESULT: VULNERABLE - read another user order
-[V10] RESULT: VULNERABLE - secret in source enables forgery
-exploited 10 /10
-$ docker compose exec vapt-secure  (mismos 10 PoC contra la app remediada)
-[V01] RESULT: not exploited
-[V02] RESULT: rejected
-[V03] RESULT: blocked
-[V04] RESULT: blocked: {'error': "EntitiesForbidden: EntitiesForbidden(name='xxe', system_id='file:///app/secret_internal.txt', public_id=None)"}
-[V05] RESULT: blocked
-[V06] RESULT: blocked
-[V07] RESULT: throttled
-[V08] RESULT: redacted
-[V09] RESULT: blocked
-[V10] RESULT: mitigated
-exploited 0 /10
+$ docker compose logs demo-init demo-check
+demo-init: entorno listo para el commit 43c47dfaef76 (secretos generados, no se muestran).
+[API] healthz=200 commit=43c47dfaef76 | sin token=401 | login=200 | con JWT=200 -> OK
+[VAPT vulnerable] explotados 10/10 (esperado 10/10) -> OK
+[VAPT remediada] explotados 0/10 (esperado 0/10) -> OK
+============================================================
+Demo lista:
+  API staging      http://127.0.0.1:8000/healthz/  (usuario dast-analista)
+  VAPT vulnerable  http://127.0.0.1:5000/
+  VAPT remediada   http://127.0.0.1:5001/
