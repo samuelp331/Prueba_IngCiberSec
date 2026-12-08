@@ -271,7 +271,7 @@ jobs:
         env:
           RESULTS: ${{ toJSON(needs) }}
         run: |
-          python - <<'PY'
+          python - 'PY'
           import json, os
           jobs = json.loads(os.environ["RESULTS"])
           failed = [name for name, job in jobs.items() if job["result"] != "success"]
