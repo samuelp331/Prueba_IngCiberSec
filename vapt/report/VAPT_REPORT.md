@@ -105,10 +105,13 @@ búsqueda legítima `q=GPS` sigue devolviendo el producto.
 
 **PoC ejecutado** — token forjado con `alg:none` y firma vacía:
 ```
-[V02] forged alg:none token: eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJzdWIiOiIzIiwicm9sZSI6ImFkbWluIn0.
+[V02] forged alg:none token: <header {"alg":"none","typ":"JWT"}>.<payload {"sub":"3","role":"admin"}>.<firma vacía>
 [V02] GET /api/admin -> 200 {"message":"welcome admin","secret":"fleet master config"}
 [V02] RESULT: VULNERABLE - forged admin accepted
 ```
+
+> El token se muestra decodificado para no versionar un JWT literal; la cadena completa está en
+> [`evidence/poc_vulnerable.txt`](../evidence/poc_vulnerable.txt) y la regenera `poc/v02_jwt.py`.
 
 **Causa raíz** (`app/security.py`, `verify_token_vulnerable`): se confía en el `alg` que envía el
 cliente; con `alg:none` no se verifica la firma.
@@ -382,4 +385,29 @@ PYTHONPATH=. python poc/run_all.py
 
 # Validación de las remediaciones
 SECURE_MODE=1 PYTHONPATH=. python -m pytest -v
+```
+
+---
+
+## 5. Hallazgos adicionales (bonus)
+
+Defectos fuera de los 10 tipos rastreados que **siguen abiertos con `SECURE_MODE=1`**. Se
+reproducen con [`poc/bonus_findings.py`](../poc/bonus_findings.py), que arranca la app remediada
+en el puerto 5055; la transcripción real está en
+[`evidence/bonus_findings.txt`](../evidence/bonus_findings.txt) (4/4 reproducidos). El script no
+imprime valores secretos, solo longitudes y booleanos.
+
+| ID | Hallazgo | CWE | CVSS v3.1 | Evidencia | Remediación propuesta |
+|----|----------|-----|-----------|-----------|-----------------------|
+| B01 | Contraseñas guardadas y comparadas en texto plano | CWE-256 | `CVSS:3.1/AV:N/AC:H/PR:H/UI:N/S:U/C:H/I:N/A:N` → **4.4 MEDIA** | 3 usuarios, 0 hashes; el login acepta el valor de la columna (200) | `argon2id`/`bcrypt` con sal, comparación en tiempo constante, migración al siguiente login |
+| B02 | Texto de excepciones devuelto al cliente | CWE-209 | `CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N` → **5.3 MEDIA** | XML malformado → `ParseError: no element found: line 1, column 10` | Mensaje genérico + ID de correlación; detalle solo en el log interno |
+| B03 | Sin cabeceras de seguridad HTTP | CWE-693 | `CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:L/I:L/A:N` → **4.2 MEDIA** | Faltan CSP, `X-Content-Type-Options`, `X-Frame-Options` y HSTS | `after_request` con las cuatro cabeceras (o Flask-Talisman) |
+| B04 | El índice anónimo revela el modo y el mapa de módulos | CWE-200 | `CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N` → **5.3 MEDIA** | `GET /` sin auth devuelve `secure_mode` y 10 nombres de módulo | Devolver solo un healthcheck mínimo |
+
+Las puntuaciones se recalcularon con la librería `cvss` (implementación de la especificación
+FIRST v3.1). B01 exige leer la base de datos (por ejemplo, encadenado con V01), de ahí `PR:H` y
+`AC:H`. Estos hallazgos se documentan, pero no se corrigen en este entregable.
+
+```bash
+PYTHONPATH=. python poc/bonus_findings.py
 ```
