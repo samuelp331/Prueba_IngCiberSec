@@ -1,0 +1,61 @@
+# Demo local del monorepo FleetSec. Todo se publica solo en 127.0.0.1.
+#
+#   export STAGING_COMMIT="$(git rev-parse HEAD)"
+#   export DJANGO_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(64))')"
+#   export STAGING_DAST_PASSWORD="$(python -c 'import secrets; print(secrets.token_urlsafe(24))')"
+#   docker compose up --build
+#
+# Ningún secreto vive en este archivo: si falta una variable, compose se niega a arrancar.
+name: fleetsec
+
+services:
+  # Entregable 01: API en modo staging, el mismo objetivo del DAST autenticado del pipeline.
+  api:
+    build:
+      context: .
+      args:
+        VCS_REF: ${STAGING_COMMIT:?exporta STAGING_COMMIT=$(git rev-parse HEAD)}
+    image: fleetsec-api:local
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings_staging
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?exporta DJANGO_SECRET_KEY (aleatorio)}
+      STAGING_COMMIT: ${STAGING_COMMIT}
+      STAGING_DB_PATH: /tmp/staging.sqlite3
+      STAGING_DAST_USERNAME: dast-analista
+      STAGING_DAST_PASSWORD: ${STAGING_DAST_PASSWORD:?exporta STAGING_DAST_PASSWORD (aleatorio)}
+    command: >-
+      sh -ec "python manage.py migrate --noinput && python manage.py seed_staging &&
+      exec gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 1 --access-logfile - --error-logfile -"
+    # Mismo endurecimiento que security/staging_container.py.
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,noexec,size=128m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  # Entregable 02: app VAPT VULNERABLE a propósito (SECURE_MODE=0). Objetivo de poc/run_all.py.
+  vapt:
+    build: ./vapt
+    image: fleetsec-vapt:local
+    environment:
+      SECURE_MODE: "0"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports:
+      - "127.0.0.1:5000:5000"
+
+  # Misma app con las 10 remediaciones activas. Arranca con: docker compose --profile secure up
+  vapt-secure:
+    profiles: [secure]
+    build: ./vapt
+    image: fleetsec-vapt:local
+    environment:
+      SECURE_MODE: "1"
+      # Vacío = la app genera una clave efímera al arrancar (V10 remediado: nada en el código).
+      JWT_SECRET: ${VAPT_JWT_SECRET:-}
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports:
+      - "127.0.0.1:5001:5000"
