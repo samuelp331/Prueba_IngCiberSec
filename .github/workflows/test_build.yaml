@@ -148,6 +148,8 @@ jobs:
           path: |
             reports/sbom.cdx.json
             reports/sbom.cdx.provenance.json
+            reports/vapt-sbom.cdx.json
+            reports/vapt-sbom.cdx.provenance.json
           if-no-files-found: error
           retention-days: 30
 
