@@ -21,6 +21,7 @@ campos que validan.
 | Semgrep | `security/sast-exceptions.json` (fingerprint, razon, fecha, responsable) | 0 | `security/gate.py`; `nosemgrep` desactivado con `--disable-nosem`; `.semgrepignore` detectado por `probe_sast.py` |
 | Trivy (SCA e imagen) | Ninguno: `--ignorefile /dev/null` | 0 | `security/ci_scan.py`, `security/container_scan.py` |
 | ZAP | `security/zap/severity-evidence.json` | 0 | `security/zap/gate.py` |
+| ZAP | Regla desactivada en `policyDefinition.rules` de `security/zap/automation.yaml` | 1 | `security/test_zap.py` (`test_only_registered_rules_are_disabled`) exige que coincida con esta página |
 | Gitleaks | Allowlist de ruta en `security/gitleaks.toml` | 1 | `security/secrets_scan.py` |
 | Gitleaks | Excepciones por fingerprint de commit en `security/secret-exceptions.json` | 6 | `security/secrets_scan.py` (fingerprint, reason, date, reviewer) |
 | Checkov | `#checkov:skip` inline + `infra/checks/exceptions.json` | 24 | `infra/tests/test_pipeline.py` (ejecutado por `infra/evaluate.py`) exige que skips inline y registro coincidan |
@@ -32,6 +33,12 @@ campos que validan.
 | ID | Alcance | Razón | Control compensatorio | Fecha | Responsable | Revisión |
 |---|---|---|---|---|---|---|
 | S-SAST-01 | `vapt/app/` fuera del inventario Semgrep | Es la aplicación vulnerable a propósito del VAPT: cada hallazgo SAST sería una de las 10 vulnerabilidades documentadas. No se despliega a producción. | Job Tests: 10/10 PoC en modo vulnerable y 24 tests en `SECURE_MODE=1`; SCA y SBOM del lockfile del VAPT; Gitleaks sobre todo el historial | 2026-12-07 | samuelp331 | 2027-03-07 |
+
+## DAST (ZAP)
+
+| ID | Alcance | Razón | Control compensatorio | Fecha | Responsable | Revisión |
+|---|---|---|---|---|---|---|
+| S-DAST-01 | ZAP 40045 (Spring4Shell, CVE-2022-22965) desactivada en el escaneo activo | No aplica: la vulnerabilidad es de Spring Framework sobre JVM y la API es Django/Python, sin Java en la imagen. Daba un falso positivo HIGH intermitente en `POST /api/token/` (runs 48034268836 y 48041718935; los runs 48010125206 y 48037082859, con el mismo código, salieron limpios). La regla alerta si `class.module.classLoader.DefaultAssertionStatus=nonsense` devuelve 400 y la petición de control `aaa=bbb` no. El ataque recibe 400 porque faltan credenciales, y el control a veces recibe 429 del throttle `jwt` (20/min). | El resto de reglas de inyección siguen activas en Low/Medium; SCA con Trivy y el SBOM confirman que no hay dependencias Java; el throttle de `/api/token/` se mantiene (`fleetsec/test_api.py`) | 2026-12-08 | samuelp331 | 2027-03-08 o si se añade un componente JVM |
 
 ## Gitleaks
 
