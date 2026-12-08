@@ -13,7 +13,9 @@ COPY --chown=10002:10002 files /app/files
 COPY --chown=10002:10002 poc /app/poc
 COPY --chown=10002:10002 tests /app/tests
 COPY --chown=10002:10002 run.py secret_internal.txt /app/
-RUN chown 10002:10002 /app
+# evidence/ holds app.log (V08). Created here so a named volume mounted on it inherits
+# the non-root owner instead of root.
+RUN mkdir /app/evidence && chown 10002:10002 /app /app/evidence
 USER 10002:10002
 EXPOSE 5000
 # run.py binds 127.0.0.1; inside the container the port must listen on all interfaces.
