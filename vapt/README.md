@@ -16,6 +16,16 @@ lado a lado con el defecto.
 | Vulnerabilidades demostradas con PoC | **10 / 10** |
 | Vulnerabilidades remediadas | **10 / 10** (mínimo exigido: 8) |
 | Pruebas de validación | **24 passed** |
+| Hallazgos bonus (abiertos en modo seguro) | **4** (B01–B04, informe §5) |
+
+## Integración en el monorepo
+
+Este directorio se importó con `git subtree` desde `entregable-02-vapt`, con sus 44 commits.
+Su workflow propio se fusionó en el pipeline raíz (`.github/workflows/test_build.yaml`): el
+job **Tests** ejecuta los 10 PoC, los 24 tests en `SECURE_MODE=1` y `poc/bonus_findings.py`,
+y el job **SCA** analiza `requirements.txt` (lockfile con hashes; los rangos están en
+`requirements.in`) y publica su SBOM CycloneDX. `docker compose up` desde la raíz levanta
+esta app en <http://127.0.0.1:5000>.
 
 ## Instalación y uso
 
