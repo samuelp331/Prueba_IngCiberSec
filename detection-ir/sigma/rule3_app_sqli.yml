@@ -1,0 +1,41 @@
+title: SQL Injection Patterns in Web Query Parameters
+id: 7f3b1c20-1a2b-4c3d-9e10-aa11bb22cc03
+status: experimental
+description: >
+  Detecta payloads típicos de inyección SQL en la cadena de consulta / parámetros
+  GET de los logs de aplicación (FleetSec). Complementa al Entregable 02, donde el
+  endpoint /api/products/search era vulnerable a SQLi (CWE-89).
+references:
+  - https://attack.mitre.org/techniques/T1190/
+  - https://owasp.org/Top10/A03_2021-Injection/
+author: Samuel Posada
+date: 2026/12/07
+logsource:
+  category: webserver
+detection:
+  keywords:
+    - "UNION SELECT"
+    - "union select"
+    - "' OR '1'='1"
+    - "' OR 1=1"
+    - "') OR ('"
+    - "information_schema"
+    - "xp_cmdshell"
+    - "SLEEP("
+    - "BENCHMARK("
+    - "WAITFOR DELAY"
+    - "'--"
+    - "/*!"
+  condition: keywords
+fields:
+  - c-uri-query
+  - c-ip
+  - cs-username
+  - sc-status
+falsepositives:
+  - Escáneres de seguridad autorizados (DAST/pentest) — deben estar en allowlist.
+  - Contenido legítimo que contenga estas cadenas en parámetros (poco frecuente).
+level: high
+tags:
+  - attack.initial_access
+  - attack.t1190
