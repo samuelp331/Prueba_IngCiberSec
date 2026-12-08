@@ -31,7 +31,9 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: requirements-dev.txt
+          cache-dependency-path: |
+            requirements-dev.txt
+            vapt/requirements.txt
       - run: python -m pip install --require-hashes -r requirements-dev.txt
       - run: python security/ci_environment.py
       - name: Tests and OpenAPI contract
@@ -43,6 +45,38 @@ jobs:
           python -m unittest discover -s security -p 'test_*.py'
           python manage.py spectacular --validate --fail-on-warn --file reports/openapi.yaml
           diff -u security/openapi.yaml reports/openapi.yaml
+      # Entregable 02 (vapt/): entorno aislado con su propio lockfile verificado por hash.
+      - name: Install VAPT demo dependencies
+        run: |
+          python -m venv .vapt-venv
+          .vapt-venv/bin/python -m pip install --require-hashes -r vapt/requirements.txt
+      - name: VAPT PoC against the vulnerable app (expects 10/10)
+        shell: bash
+        working-directory: vapt
+        # run_all.py exits non-zero unless every PoC lands: the demo must stay exploitable.
+        run: PYTHONPATH=. ../.vapt-venv/bin/python poc/run_all.py | tee ../reports/vapt-poc.txt
+      - name: VAPT remediation tests (SECURE_MODE=1)
+        shell: bash
+        working-directory: vapt
+        run: |
+          JWT_SECRET="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
+          echo "::add-mask::$JWT_SECRET"
+          SECURE_MODE=1 JWT_SECRET="$JWT_SECRET" PYTHONPATH=. ../.vapt-venv/bin/python -m pytest -v -p no:cacheprovider | tee ../reports/vapt-tests.txt
+      - name: VAPT bonus findings still open in secure mode
+        shell: bash
+        working-directory: vapt
+        run: PYTHONPATH=. ../.vapt-venv/bin/python poc/bonus_findings.py | tee ../reports/vapt-bonus.txt
+      - name: Evidence VAPT
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: vapt-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            reports/vapt-poc.txt
+            reports/vapt-tests.txt
+            reports/vapt-bonus.txt
+          if-no-files-found: error
+          retention-days: 14
 
   sast:
     name: SAST
