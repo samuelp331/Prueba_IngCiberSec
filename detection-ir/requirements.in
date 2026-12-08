@@ -1,0 +1,2 @@
+# Validador de reglas Sigma (check_sigma.py). Fijado a la versión usada para la evidencia.
+pysigma==2.4.0
