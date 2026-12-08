@@ -245,9 +245,8 @@ flowchart LR
 
 ## 4. Video de sustentación
 
-🎥 **Enlace al video:** _(pendiente — reemplazar por la URL de YouTube/Drive no listado)_
-
-`https://<completar-enlace-del-video>`
+**Enlace al video:**
+`https://https://youtu.be/w1kw6G3YuGw`
 
 ## 5. Reporte de IA
 
