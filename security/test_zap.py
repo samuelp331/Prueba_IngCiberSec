@@ -129,6 +129,16 @@ class ZapPolicyTests(unittest.TestCase):
                          ["traditional-json", "traditional-html"])
         self.assertEqual(self.plan["jobs"][0]["parameters"]["targetUrl"], BASE)
 
+    def test_only_registered_rules_are_disabled(self):
+        # Cada regla desactivada necesita su fila en docs/SUPPRESSIONS.md (S-DAST-xx).
+        scan = next(job for job in self.plan["jobs"] if job["type"] == "activeScan")
+        policy = scan["policyDefinition"]
+        self.assertEqual((policy["defaultStrength"], policy["defaultThreshold"]), ("Low", "Medium"))
+        disabled = {rule["id"]: rule["threshold"] for rule in policy.get("rules", [])}
+        self.assertEqual(disabled, {40045: "Off"})
+        register = (Path(__file__).resolve().parents[1] / "docs/SUPPRESSIONS.md").read_text(encoding="utf-8")
+        self.assertIn("| S-DAST-01 | ZAP 40045", register)
+
     def test_context_only_matches_staging_api(self):
         pattern = self.plan["env"]["contexts"][0]["includePaths"][0]
         self.assertTrue(re.fullmatch(pattern, BASE + "/api/me/"))

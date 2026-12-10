@@ -21,10 +21,24 @@ campos que validan.
 | Semgrep | `security/sast-exceptions.json` (fingerprint, razon, fecha, responsable) | 0 | `security/gate.py`; `nosemgrep` desactivado con `--disable-nosem`; `.semgrepignore` detectado por `probe_sast.py` |
 | Trivy (SCA e imagen) | Ninguno: `--ignorefile /dev/null` | 0 | `security/ci_scan.py`, `security/container_scan.py` |
 | ZAP | `security/zap/severity-evidence.json` | 0 | `security/zap/gate.py` |
+| ZAP | Regla desactivada en `policyDefinition.rules` de `security/zap/automation.yaml` | 1 | `security/test_zap.py` (`test_only_registered_rules_are_disabled`) exige que coincida con esta página |
 | Gitleaks | Allowlist de ruta en `security/gitleaks.toml` | 1 | `security/secrets_scan.py` |
-| Gitleaks | Excepciones por fingerprint de commit en `security/secret-exceptions.json` | 3 | `security/secrets_scan.py` (fingerprint, reason, date, reviewer) |
+| Gitleaks | Excepciones por fingerprint de commit en `security/secret-exceptions.json` | 6 | `security/secrets_scan.py` (fingerprint, reason, date, reviewer) |
 | Checkov | `#checkov:skip` inline + `infra/checks/exceptions.json` | 24 | `infra/tests/test_pipeline.py` (ejecutado por `infra/evaluate.py`) exige que skips inline y registro coincidan |
+| Checkov (E04) | `#checkov:skip` inline en `detection-ir/threat-intel/threatintelset.tf` | 2 | Job IaC del pipeline (`checkov -d detection-ir/threat-intel`); registro en esta página |
 | AWS WAF | `rule_action_override` COUNT en `waf-acl/main.tf` | 1 | `infra/checks/controls.py` (`WAF_COUNT_ALLOWLIST`) |
+
+## Alcance SAST: `vapt/` (Entregable 02)
+
+| ID | Alcance | Razón | Control compensatorio | Fecha | Responsable | Revisión |
+|---|---|---|---|---|---|---|
+| S-SAST-01 | `vapt/app/` fuera del inventario Semgrep | Es la aplicación vulnerable a propósito del VAPT: cada hallazgo SAST sería una de las 10 vulnerabilidades documentadas. No se despliega a producción. | Job Tests: 10/10 PoC en modo vulnerable y 24 tests en `SECURE_MODE=1`; SCA y SBOM del lockfile del VAPT; Gitleaks sobre todo el historial | 2026-12-07 | samuelp331 | 2027-03-07 |
+
+## DAST (ZAP)
+
+| ID | Alcance | Razón | Control compensatorio | Fecha | Responsable | Revisión |
+|---|---|---|---|---|---|---|
+| S-DAST-01 | ZAP 40045 (Spring4Shell, CVE-2022-22965) desactivada en el escaneo activo | No aplica: la vulnerabilidad es de Spring Framework sobre JVM y la API es Django/Python, sin Java en la imagen. Daba un falso positivo HIGH intermitente en `POST /api/token/` (runs 48034268836 y 48041718935; los runs 48010125206 y 48037082859, con el mismo código, salieron limpios). La regla alerta si `class.module.classLoader.DefaultAssertionStatus=nonsense` devuelve 400 y la petición de control `aaa=bbb` no. El ataque recibe 400 porque faltan credenciales, y el control a veces recibe 429 del throttle `jwt` (20/min). | El resto de reglas de inyección siguen activas en Low/Medium; SCA con Trivy y el SBOM confirman que no hay dependencias Java; el throttle de `/api/token/` se mantiene (`fleetsec/test_api.py`) | 2026-12-08 | samuelp331 | 2027-03-08 o si se añade un componente JVM |
 
 ## Gitleaks
 
@@ -32,7 +46,7 @@ campos que validan.
 |---|---|---|---|---|---|
 | S-GL-01 | `security/schemas/spdx.schema.json` (ruta exacta) | Esquema SPDX vendorizado. `generic-api-key` interpreta como clave una secuencia de identificadores de licencia de la enumeración SPDX. No contiene credenciales. | 2026-12-07 | samuelp331 | `security/gitleaks.toml` (`[[allowlists]]`) |
 
-Las tres excepciones siguientes están ligadas a una revisión histórica
+Las seis excepciones siguientes están ligadas a una revisión histórica
 concreta: el fingerprint incluye el SHA del commit. Si el mismo valor
 aparece en un commit nuevo, la excepción no lo cubre.
 
@@ -41,6 +55,12 @@ aparece en un commit nuevo, la excepción no lo cubre.
 | `20ed9a2…:infra/evidence/latest/source.json:generic-api-key:22` | SHA256 público de `secrets.tf`; es una huella de integridad | 2026-12-06 | samuelp331 (revisión técnica asistida por IA) |
 | `3490c0b…:fleetsec/test_aws_config.py:fleetsec-db-password:15` | Literal de prueba sin BD ni credencial provisionada | 2026-12-06 | samuelp331 (revisión técnica asistida por IA) |
 | `2b998c8…:security/test_zap_issues.py:generic-api-key:71` | Cadena de prueba de redacción; no es un JWT firmado | 2026-12-06 | samuelp331 (revisión técnica asistida por IA) |
+| `018f39a…:app/config.py:fleetsec-aws-access-key:23` (E02, hoy `vapt/`) | V10 intencional: clave de ejemplo publicada por la documentación de AWS, sin cuenta asociada | 2026-12-07 | samuelp331 (revisión técnica asistida por IA) |
+| `3315ed9…:evidence/poc_vulnerable.txt:jwt:9` (E02) | Token `alg:none` del PoC V02, firma vacía; no es un secreto | 2026-12-07 | samuelp331 (revisión técnica asistida por IA) |
+| `2499fd9…:report/VAPT_REPORT.md:jwt:108` (E02) | El mismo token `alg:none` citado en el informe VAPT | 2026-12-07 | samuelp331 (revisión técnica asistida por IA) |
+
+Las rutas de las filas E02 son las originales del repositorio importado: `git subtree add` conserva
+esos commits sin reescribir, así que su fingerprint no lleva el prefijo `vapt/`.
 
 ## AWS WAF
 
@@ -86,6 +106,16 @@ de acceso de S3 y de ALB. Los demás buckets usan SSE-KMS con CMK.
 | `CKV2_AWS_45` | `regional/config.tf` | `aws_config_configuration_recorder_status.main` | Plan graph cannot link the new regional recorder ID to its enabled status. | CONFIG_ENABLED CONFIG_GLOBAL_HOME and regional coverage checks | 2027-03-06 |
 | `CKV2_AWS_62` | `s3.tf` | `aws_s3_bucket.main` | Plan graph cannot link for_each bucket notification resources. | BUCKET_ATTACHMENTS verifies all six eventbridge notification instances | 2027-03-06 |
 | `CKV2_AWS_5` | `network.tf` | `aws_security_group.service` | Plan graph cannot link unknown SG IDs to new workload resources. | SG_ATTACHMENTS verifies ALB ECS RDS endpoint and Lambda references | 2027-03-06 |
+
+## Checkov — Threat Intel Set (Entregable 04)
+
+`detection-ir/threat-intel/threatintelset.tf` queda fuera del módulo `security-baseline`. Sus
+skips se registran aquí y el pipeline los ejecuta con `checkov -d detection-ir/threat-intel`.
+
+| Check | Recurso | Razón | Control compensatorio | Fecha | Responsable | Revisión |
+|---|---|---|---|---|---|---|
+| `CKV_AWS_144` | `aws_s3_bucket.ti` | El feed es un TXT que se regenera desde Git, la fuente de verdad. Replicarlo entre regiones no aporta recuperación. | Versionado + lifecycle de 90 días; el archivo vive en el repositorio | 2026-12-07 | samuelp331 | 2027-03-07 |
+| `CKV2_AWS_62` | `aws_s3_bucket.ti` | Es un único objeto que gestiona Terraform; no hay consumidores que necesiten notificación. | Data events de CloudTrail y logging de acceso S3 | 2026-12-07 | samuelp331 | 2027-03-07 |
 
 ## Cómo añadir una supresión
 

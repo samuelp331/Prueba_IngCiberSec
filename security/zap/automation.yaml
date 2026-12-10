@@ -28,6 +28,16 @@ jobs:
     policyDefinition:
       defaultStrength: Low
       defaultThreshold: Medium
+      # S-DAST-01 (docs/SUPPRESSIONS.md, 2026-12-08, samuelp331): 40045 Spring4Shell
+      # (CVE-2022-22965) solo aplica a Spring sobre JVM; la API es Django y la imagen no
+      # tiene Java. Daba falso positivo intermitente en POST /api/token/: el ataque
+      # devuelve 400 (faltan credenciales) y la peticion de control "aaa=bbb" a veces
+      # recibe 429 del throttle jwt 20/min, que la regla toma como "no 400".
+      # Entre comillas: sin ellas YAML 1.1 lee Off como booleano.
+      rules:
+        - id: 40045
+          name: Spring4Shell
+          threshold: "Off"
   - type: passiveScan-wait
     parameters:
       maxDuration: 2

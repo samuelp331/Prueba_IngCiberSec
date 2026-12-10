@@ -1,0 +1,24 @@
+# Evidencia generada automaticamente; salida sin editar debajo de la linea ----
+# Fecha UTC: 2026-12-08T06:07:42Z
+# Commit evaluado: 43c47dfaef764d683aa0762d4404190c9d44bb63 (+ cambios de compose sin commit)
+# Sin variables exportadas: demo-init genera los secretos; no se imprimen.
+# ----
+$ docker compose down -v && docker compose up --build -d && docker compose wait demo-check
+demo-check exited with status code 0
+# tiempo hasta demo-check: 14 s (imágenes en caché)
+$ docker compose ps -a
+api running 127.0.0.1:8000->8000/tcp
+demo-check exited 
+demo-init exited 
+vapt running 127.0.0.1:5000->5000/tcp
+vapt-secure running 127.0.0.1:5001->5000/tcp
+$ docker compose logs demo-init demo-check
+demo-init: entorno listo para el commit 43c47dfaef76 (secretos generados, no se muestran).
+[API] healthz=200 commit=43c47dfaef76 | sin token=401 | login=200 | con JWT=200 -> OK
+[VAPT vulnerable] explotados 10/10 (esperado 10/10) -> OK
+[VAPT remediada] explotados 0/10 (esperado 0/10) -> OK
+============================================================
+Demo lista:
+  API staging      http://127.0.0.1:8000/healthz/  (usuario dast-analista)
+  VAPT vulnerable  http://127.0.0.1:5000/
+  VAPT remediada   http://127.0.0.1:5001/

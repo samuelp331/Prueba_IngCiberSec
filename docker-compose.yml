@@ -1,0 +1,122 @@
+# Entorno completo de demostración de FleetSec con un solo comando:
+#
+#   docker compose up --build
+#
+# demo-init genera secretos efímeros y lee el SHA del checkout; api, vapt y vapt-secure
+# arrancan cuando están listos; demo-check verifica todo y muestra un resumen. Todo se
+# publica solo en 127.0.0.1. Ningún secreto vive en este archivo ni en el repositorio.
+# Parar y borrar volúmenes: docker compose down -v
+name: fleetsec
+
+x-hardening: &hardening
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+x-python: &python-image python:3.12-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+
+services:
+  # Secretos aleatorios (DJANGO_SECRET_KEY, STAGING_DAST_PASSWORD) + SHA, en un volumen.
+  demo-init:
+    image: *python-image
+    command: ["python", "/demo/init_env.py"]
+    environment:
+      # Opcional: fija el SHA o la contraseña si no quieres los valores automáticos.
+      STAGING_COMMIT: ${STAGING_COMMIT:-}
+      STAGING_DAST_PASSWORD: ${STAGING_DAST_PASSWORD:-}
+    volumes:
+      - ./demo:/demo:ro
+      - ./.git:/repo-git:ro
+      - demo-env:/run/demo
+    network_mode: none
+    cap_drop: [ALL]
+    cap_add: [CHOWN, FOWNER]  # solo para entregar el archivo al UID 10001 de la API
+    security_opt: ["no-new-privileges:true"]
+
+  # Entregable 01: API en modo staging, el objetivo del DAST autenticado del pipeline.
+  api:
+    <<: *hardening
+    build:
+      context: .
+      args:
+        VCS_REF: ${STAGING_COMMIT:-}
+    image: fleetsec-api:local
+    depends_on:
+      demo-init:
+        condition: service_completed_successfully
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings_staging
+      STAGING_DB_PATH: /tmp/staging.sqlite3
+      STAGING_DAST_USERNAME: dast-analista
+    command: >-
+      sh -ec ". /run/demo/env && python manage.py migrate --noinput && python manage.py seed_staging &&
+      exec gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 1 --access-logfile - --error-logfile -"
+    volumes:
+      - demo-env:/run/demo:ro
+    # Mismo endurecimiento que security/staging_container.py.
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,noexec,size=128m
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz/', timeout=3)"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  # Entregable 02: app VAPT VULNERABLE a propósito (SECURE_MODE=0).
+  vapt:
+    <<: *hardening
+    build: ./vapt
+    image: fleetsec-vapt:local
+    environment:
+      SECURE_MODE: "0"
+    volumes:
+      - vapt-logs:/app/evidence
+    healthcheck: &vapt-health
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/', timeout=3)"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+    ports:
+      - "127.0.0.1:5000:5000"
+
+  # Misma app con las 10 remediaciones activas. Sin JWT_SECRET, genera una clave efímera
+  # al arrancar (V10 remediado: no hay secreto en el código).
+  vapt-secure:
+    <<: *hardening
+    build: ./vapt  # misma imagen que vapt; la caché de capas evita reconstruir
+    image: fleetsec-vapt:local
+    environment:
+      SECURE_MODE: "1"
+      JWT_SECRET: ${VAPT_JWT_SECRET:-}
+    volumes:
+      - vapt-secure-logs:/app/evidence
+    healthcheck: *vapt-health
+    ports:
+      - "127.0.0.1:5001:5000"
+
+  # Verificación de una sola vez: API (401/200 con JWT) y 10/10 frente a 0/10 en el VAPT.
+  demo-check:
+    <<: *hardening
+    build: ./vapt
+    image: fleetsec-vapt:local
+    user: "10001"  # dueño del archivo de secretos de demo-init
+    command: ["python", "/demo/check.py"]
+    depends_on:
+      api:
+        condition: service_healthy
+      vapt:
+        condition: service_healthy
+      vapt-secure:
+        condition: service_healthy
+    volumes:
+      - ./demo:/demo:ro
+      - demo-env:/run/demo:ro
+      - vapt-logs:/logs/vapt:ro
+      - vapt-secure-logs:/logs/vapt-secure:ro
+
+volumes:
+  demo-env:
+  vapt-logs:
+  vapt-secure-logs:

@@ -1,0 +1,15 @@
+# sigma-cli 4.1.2 | pySigma 2.4.0 | backend-splunk 3.1.0
+$ sigma convert -t splunk --without-pipeline detection-ir/sigma/
+Parsing Sigma rules
+eventSource="iam.amazonaws.com" eventName="AttachUserPolicy" (requestParameters.policyArn IN ("*:policy/AdministratorAccess", "*:policy/IAMFullAccess", "*:policy/PowerUserAccess")) (eventHour IN (0, 1, 2, 3, 4, 5)) | table userIdentity.arn,requestParameters.userName,requestParameters.policyArn,sourceIPAddress
+
+eventSource="cloudtrail.amazonaws.com" (eventName IN ("DeleteTrail", "StopLogging", "UpdateTrail", "PutEventSelectors")) | table userIdentity.arn,eventName,requestParameters.name,errorCode,errorMessage,sourceIPAddress
+
+"UNION SELECT" OR "union select" OR "' OR '1'='1" OR "' OR 1=1" OR "') OR ('" OR "information_schema" OR "xp_cmdshell" OR "SLEEP(" OR "BENCHMARK(" OR "WAITFOR DELAY" OR "'--" OR "/*!" | table c-uri-query,c-ip,cs-username,sc-status
+
+eventSource="s3.amazonaws.com" eventName="GetObject"
+
+| bin _time span=5m
+| stats count as event_count values(sourceIPAddress) as sourceIPAddress by _time userIdentity.arn requestParameters.bucketName
+
+| search event_count > 100

@@ -1,0 +1,22 @@
+======================================================================
+Bonus findings against the REMEDIATED app (SECURE_MODE=1)
+======================================================================
+----------------------------------------------------------------------
+[B01] users=3 hashed=0 password lengths=[10, 11, 13]
+[B01] login with the stored column value -> 200
+[B01] RESULT: OPEN - clear-text storage
+----------------------------------------------------------------------
+[B02] POST /api/import malformed XML -> 400 error='ParseError: no element found: line 1, column 10'
+[B02] RESULT: OPEN - internal exception echoed
+----------------------------------------------------------------------
+[B03] GET / missing headers: ['Content-Security-Policy', 'X-Content-Type-Options', 'X-Frame-Options', 'Strict-Transport-Security']
+[B03] RESULT: OPEN - no security headers
+----------------------------------------------------------------------
+[B04] GET / (no auth) keys=['app', 'findings', 'secure_mode'] findings_listed=10
+[B04] RESULT: OPEN - mode and module map disclosed
+======================================================================
+  B01: REPRODUCED
+  B02: REPRODUCED
+  B03: REPRODUCED
+  B04: REPRODUCED
+  total reproduced: 4/4

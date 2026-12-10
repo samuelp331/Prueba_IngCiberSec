@@ -78,7 +78,30 @@ deduplicación. No se entrega un token de escritura al staging ni al PR de un fo
 - Secretos: Gitleaks por digest, historial alcanzable desde HEAD completo en CI,
   sin permitir anotaciones inline de exclusión. Solo se publican identificadores,
   rutas, líneas y huellas. Las tres excepciones históricas son falsos positivos
-  sintéticos o hashes; cada una fija commit, ruta y regla, motivo, fecha y revisor.
+  sintéticos o hashes. Las tres del historial importado del Entregable 02 son
+  valores de demostración (clave de ejemplo de AWS y tokens `alg:none` sin firma).
+  Cada una fija commit, ruta y regla, motivo, fecha y revisor.
+
+## Monorepo: cobertura por entregable
+
+Un solo pipeline raíz cubre los cuatro entregables. Los entregables 02 y 04 se
+añaden como pasos de jobs existentes, no como jobs nuevos. `review_gate.py` se
+ejecuta desde la rama predeterminada y exige un inventario exacto de jobs
+(`JOBS`); un job nuevo haría que el gate de `main` rechazara el propio PR que lo
+introduce. `security/test_monorepo_workflow.py` mantiene esa correspondencia.
+
+| Entregable | Job | Control |
+|---|---|---|
+| 01 API `config/` + `fleetsec/` | Tests, SAST, SCA, Container and DAST, Secrets | Tests, Semgrep, Trivy + SBOM, imagen + ZAP autenticado, Gitleaks |
+| 02 VAPT `vapt/` | Tests | 10/10 PoC en modo vulnerable, 24 tests en `SECURE_MODE=1`, hallazgos bonus |
+| 02 VAPT `vapt/` | SCA | Lockfile con hashes bajo los mismos umbrales; SBOM CycloneDX propio (`vapt-sbom.cdx.json`) |
+| 03 Terraform `modules/` + `infra/` | IaC | fmt, validate, plan offline, Checkov de código y plan (SSH/RDP abiertos bloquean), pruebas |
+| 04 IR `detection-ir/` | IaC | Checkov del Threat Intel Set; `check_sigma.py` con ATT&CK v20.1 fijado por SHA-256 |
+| Todo el repositorio | Secrets | Gitleaks del historial completo, incluido el historial importado del E02 |
+
+SAST no se aplica a `vapt/app/`: esa aplicación contiene las 10 vulnerabilidades
+a propósito y su evidencia de control son los PoC y los tests de remediación. La
+exclusión está registrada en [`SUPPRESSIONS.md`](SUPPRESSIONS.md).
 
 Instalar el hook por clon con `python security/install_hooks.py`. Requiere Python,
 Git y Docker disponibles en PATH; escanea los bytes del índice, no archivos sin
@@ -131,6 +154,8 @@ tiempos adicionales y se miden aparte.
 | Gitleaks incremental en PR | `secrets_scan.py --range base..head` en eventos `pull_request` | Escanea solo los commits del PR; en push a ramas se analiza el historial completo |
 | Hook incremental | `.githooks/pre-commit` / `.pre-commit-config.yaml`: Gitleaks solo sobre el índice | Commits locales en segundos |
 | Concurrencia con cancelación | `concurrency: cancel-in-progress` por evento y ref | Ejecuciones obsoletas de la misma rama no consumen runners |
+| Venvs aislados por entregable | `.vapt-venv` (Tests) y `.sigma-venv` (IaC) con `--require-hashes` | El VAPT y pySigma no contaminan las dependencias de la API ni del escáner |
+| Sin filtros `paths` | `on:` sin `paths`/`paths-ignore` | Un check requerido filtrado queda pendiente y bloquea el merge; con jobs paralelos todo el pipeline cabe en el presupuesto |
 | Timeouts por job | tests 8, sast 8, sca 10, container+DAST 15, secrets 8, iac 15, summary 2 (minutos); ZAP 720 s | Un job colgado falla rápido en lugar de agotar las 6 h por defecto |
 
 La reducción del alcance es solo temporal: Gitleaks en PR analiza los commits

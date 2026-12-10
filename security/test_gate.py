@@ -20,7 +20,9 @@ class GateTests(unittest.TestCase):
         (self.root / 'security/sast-exceptions.json').write_text('[]')
         (self.root / 'requirements.in').write_text('django\n')
         (self.root / 'requirements-dev.in').write_text('-r requirements.in\n')
-        for name in ('requirements.txt', 'requirements-dev.txt'):
+        (self.root / 'vapt').mkdir()
+        (self.root / 'vapt/requirements.in').write_text('django\n')
+        for name in ('requirements.txt', 'requirements-dev.txt', 'vapt/requirements.txt'):
             (self.root / name).write_text('django==5.2.20\nsqlparse==0.6.1\n')
         self.patch = patch.object(gate, 'ROOT', self.root)
         self.patch.start()
@@ -42,7 +44,7 @@ class GateTests(unittest.TestCase):
              'Packages': [{'Name': 'django', 'Version': '5.2.20'}, {'Name': 'sqlparse', 'Version': '0.6.1'}],
              'Vulnerabilities': [{'PkgName': name, 'InstalledVersion': '5.2.20' if name == 'django' else '0.6.1',
                                   'VulnerabilityID': 'SYNTHETIC', 'CVSS': {'test': {'V3Score': score}}}]}
-            for target in ('runtime', 'development')]}
+            for target in ('runtime', 'development', 'vapt')]}
 
     def test_sast_requires_full_inventory_and_explicit_report(self):
         self.assertEqual(self.run_gate('sast', self.sast()), 0)

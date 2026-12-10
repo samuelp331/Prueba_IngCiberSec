@@ -1,0 +1,73 @@
+%% Arquitectura de seguridad OBJETIVO de FleetSec, con controles por capa.
+%% Verde = implementado hoy en este repositorio (código verificado por el pipeline).
+%% Ámbar discontinuo = propuesto en el plan de remediación del E04 (P1/P2/P3), aún no implementado.
+flowchart LR
+  dev([Desarrollador]) -->|commit| hook
+  user([Cliente / conductor]) -->|HTTPS| cf
+
+  subgraph CICD["CI/CD — Entregable 01"]
+    direction TB
+    hook["Hook pre-commit<br/>Gitleaks sobre el índice"]
+    ci["GitHub Actions<br/>Tests · SAST · SCA+SBOM · Trivy imagen<br/>DAST ZAP autenticado · Gitleaks · IaC"]
+    gate["Gate de confianza security/merge-gate<br/>2 CODEOWNERS · break-glass auditado · ≤ 900 s"]
+    sign["Firma de imágenes + admission control ECR<br/>(P2)"]
+    hook --> ci --> gate
+    gate -.-> sign
+  end
+
+  subgraph EDGE["Red — perímetro"]
+    direction TB
+    cf["CloudFront + AWS WAF<br/>BLOCK + 1 override COUNT · rate limit · geo"]
+    alb["ALB solo HTTPS<br/>SG: origen CloudFront"]
+    cf --> alb
+  end
+
+  subgraph VPC["VPC 3 capas, 2 AZ — Entregable 03"]
+    direction TB
+    app["Capa app: ECS Fargate<br/>sin IP pública · usuario 10001 · sin NAT"]
+    vpce["VPC endpoints<br/>ECR · Logs · Secrets Manager · ECS · S3"]
+    data["Capa data: RDS cifrado<br/>sin ruta a internet"]
+    dnsfw["Route 53 DNS Firewall + egress allowlist<br/>(P1)"]
+    app --> vpce
+    app --> data
+    app -.-> dnsfw
+  end
+  alb --> app
+
+  subgraph IAM["Identidad y acceso"]
+    direction TB
+    roles["Roles de tarea de mínimo privilegio<br/>política de contraseñas · sin access keys de root"]
+    mfa["MFA obligatorio + SCP / permission boundaries<br/>(P1)"]
+    jit["IAM Identity Center, acceso JIT, sesiones cortas<br/>(P3)"]
+  end
+  roles --> app
+
+  subgraph DATA["Datos"]
+    direction TB
+    kms["CMK por servicio: rds · s3 · ecs<br/>rotación anual · sin Principal *"]
+    sm["Secrets Manager con rotación"]
+    worm["Bucket de auditoría con Object Lock"]
+    macie["Macie + DLP de salida + tokenización<br/>(P2/P3)"]
+  end
+  data --> kms
+  app --> sm
+
+  subgraph DET["Detección y respuesta — Entregable 04"]
+    direction TB
+    trail["CloudTrail multirregión + validación<br/>Config · Security Hub"]
+    gd["GuardDuty + Malware Protection<br/>Threat Intel Set con IOCs del incidente"]
+    alert["EventBridge severidad ≥ 7 → SNS"]
+    sigma["4 reglas Sigma validadas en CI<br/>(ATT&CK v20.1 fijado)"]
+    soar["Aislamiento automático EventBridge + Lambda<br/>(P2)"]
+    siem["Reglas Sigma desplegadas en el SIEM<br/>(P2)"]
+    trail --> worm
+    gd --> alert
+    alert -.-> soar
+    sigma -.-> siem
+  end
+  app --> trail
+
+  classDef impl fill:#e6f4ea,stroke:#1e8e3e,color:#0d3b1e;
+  classDef prop fill:#fff4e5,stroke:#e37400,color:#4a2800,stroke-dasharray: 5 3;
+  class hook,ci,gate,cf,alb,app,vpce,data,roles,kms,sm,worm,trail,gd,alert,sigma impl;
+  class sign,dnsfw,mfa,jit,macie,soar,siem prop;

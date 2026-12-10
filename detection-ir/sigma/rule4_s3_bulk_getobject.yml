@@ -1,0 +1,64 @@
+title: S3 GetObject Data Event by IAM Principal
+id: 7e9fe282-ed72-471e-96a6-6f1a024a57c2
+name: aws_s3_getobject_data_event
+status: experimental
+description: >
+  Regla base (no alerta sola): cada lectura s3:GetObject registrada como Data
+  Event de CloudTrail. La alerta la emite la correlación de abajo, que cuenta
+  estos eventos por principal y bucket.
+references:
+  - https://attack.mitre.org/techniques/T1530/
+author: Samuel Posada
+date: 2026/12/07
+logsource:
+  product: aws
+  service: cloudtrail
+detection:
+  selection:
+    eventSource: s3.amazonaws.com
+    eventName: GetObject
+  condition: selection
+fields:
+  - userIdentity.arn
+  - requestParameters.bucketName
+  - sourceIPAddress
+falsepositives:
+  - Toda lectura legítima de objetos; por eso solo alimenta la correlación.
+level: informational
+tags:
+  - attack.collection
+  - attack.t1530
+---
+title: S3 Bulk GetObject From Single IAM Principal (Possible Data Exfiltration)
+id: 7f3b1c20-1a2b-4c3d-9e10-aa11bb22cc04
+status: experimental
+description: >
+  Regla de umbral: más de 100 llamadas s3:GetObject en 5 minutos desde el mismo
+  principal IAM contra el mismo bucket. Indica recolección masiva / staging previo
+  a exfiltración. En este incidente: T+00:35, 387 GetObject en 8 min sobre
+  fleetpay-prod-drivers (45.7 GB). Requiere tener habilitados los Data Events de
+  S3 en CloudTrail. Usa la sintaxis de correlación de Sigma (event_count), que
+  reemplaza a la agregación "| count() by" obsoleta.
+references:
+  - https://attack.mitre.org/techniques/T1530/
+  - https://sigmahq.io/docs/meta/correlations.html
+author: Samuel Posada
+date: 2026/12/07
+correlation:
+  type: event_count
+  rules:
+    - aws_s3_getobject_data_event
+  group-by:
+    - userIdentity.arn
+    - requestParameters.bucketName
+  timespan: 5m
+  condition:
+    gt: 100
+falsepositives:
+  - Trabajos batch/ETL o backups legítimos (deben correr bajo roles dedicados y
+    estar en allowlist por ARN de principal).
+level: high
+tags:
+  - attack.collection
+  - attack.exfiltration
+  - attack.t1530

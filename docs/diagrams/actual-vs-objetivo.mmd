@@ -1,0 +1,36 @@
+%% ACTUAL = estado en el breach (RCA del IR_REPORT.md §6.3). OBJETIVO = baseline E03 + plan P1/P2/P3.
+%% Rojo = gap explotado · Verde = implementado en este repositorio · Ámbar = propuesto (P1/P2/P3).
+flowchart LR
+  subgraph ACTUAL["ACTUAL — durante el breach"]
+    direction TB
+    a1["IAM: sin MFA; svc-monitoring recibe login profile y AdministratorAccess; sin SCP"]
+    a2["Red: sin control de egreso; 49 GB a Tor por 443 y DNS"]
+    a3["Datos: la key policy permite Decrypt al principal escalado; S3 sin alertas de descarga masiva"]
+    a4["CI/CD: imagen :latest pública y sin firmar desplegada en ECS"]
+    a5["Detección: GuardDuty alerta en T+00:00, respuesta humana en T+02:00"]
+    a6["Auditoría: la SCP bloquea DeleteTrail (funcionó)"]
+  end
+
+  subgraph OBJETIVO["OBJETIVO"]
+    direction TB
+    o1["IAM: roles mínimos y política de contraseñas ✅<br/>MFA + SCP + boundaries (P1) · JIT (P3)"]
+    o2["Red: VPC 3 capas sin NAT, VPC endpoints, SG encadenados ✅<br/>DNS Firewall + egress allowlist (P1)"]
+    o3["Datos: CMK por servicio con principales explícitos ✅ · Regla Sigma 4 ✅<br/>Macie + DLP (P2/P3)"]
+    o4["CI/CD: imágenes por digest, Trivy, gate CRITICAL, 2 CODEOWNERS ✅<br/>firma + admission control (P2)"]
+    o5["Detección: EventBridge ≥ 7 → SNS, Threat Intel Set, 4 reglas Sigma ✅<br/>aislamiento automático (P2)"]
+    o6["Auditoría: CloudTrail multirregión + Object Lock ✅"]
+  end
+
+  a1 --> o1
+  a2 --> o2
+  a3 --> o3
+  a4 --> o4
+  a5 --> o5
+  a6 --> o6
+
+  classDef gap fill:#fce8e6,stroke:#c5221f,color:#5c0b0a;
+  classDef ok fill:#e6f4ea,stroke:#1e8e3e,color:#0d3b1e;
+  classDef mixed fill:#fff4e5,stroke:#e37400,color:#4a2800;
+  class a1,a2,a3,a4,a5 gap;
+  class a6,o6 ok;
+  class o1,o2,o3,o4,o5 mixed;
